@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = "phuc_reading_hub_2027_v1";
+  const THEME_KEY = "phuc_reading_hub_2027_theme";
   const HOME_STATUSES = [
     { id: "unread", label: "Chưa đọc" },
     { id: "reading", label: "Đang đọc" },
@@ -12,48 +13,56 @@
     { id: "read", label: "Đã đọc" },
   ];
   const QUARTER_LABEL = {
-    Q1: "Quý 1",
-    Q2: "Quý 2",
-    Q3: "Quý 3",
-    Q4: "Quý 4",
-    REF: "Kệ tra cứu",
+    Q1: "Q1",
+    Q2: "Q2",
+    Q3: "Q3",
+    Q4: "Q4",
+    REF: "Tra cứu",
   };
 
   const state = {
     plan: null,
     horrible: null,
     store: emptyStore(),
-    homeFilters: { quarter: "all", format: "all", status: "all", domain: "all", q: "" },
+    tab: "home",
+    theme: "light",
+    planFilters: { quarter: "all", format: "all", status: "all", domain: "all", q: "" },
     horribleFilters: { series: "all", vn: "all", kind: "all", status: "all", q: "" },
-    tab: "roadmap",
   };
 
   const els = {
-    tabRoadmap: document.getElementById("tab-roadmap"),
-    tabWishlist: document.getElementById("tab-wishlist"),
-    panelRoadmap: document.getElementById("panel-roadmap"),
-    panelWishlist: document.getElementById("panel-wishlist"),
-    homeStats: document.getElementById("home-stats"),
-    homeList: document.getElementById("home-list"),
-    homeCount: document.getElementById("home-count"),
-    homeDomain: document.getElementById("home-domain"),
-    homeSearch: document.getElementById("home-search"),
-    horribleStats: document.getElementById("horrible-stats"),
-    seriesPills: document.getElementById("series-pills"),
-    seriesSummaries: document.getElementById("series-summaries"),
+    panels: {
+      home: document.getElementById("panel-home"),
+      plan: document.getElementById("panel-plan"),
+      horrible: document.getElementById("panel-horrible"),
+    },
+    homeScores: document.getElementById("home-scores"),
+    homeQuarters: document.getElementById("home-quarters"),
+    homeReadList: document.getElementById("home-read-list"),
+    homeReadingBlock: document.getElementById("home-reading-block"),
+    homeReadingList: document.getElementById("home-reading-list"),
+    planScores: document.getElementById("plan-scores"),
+    planList: document.getElementById("plan-list"),
+    planSearch: document.getElementById("plan-search"),
+    horribleScores: document.getElementById("horrible-scores"),
     horribleList: document.getElementById("horrible-list"),
-    horribleCount: document.getElementById("horrible-count"),
     horribleSearch: document.getElementById("horrible-search"),
     customList: document.getElementById("custom-list"),
     wishlistForm: document.getElementById("wishlist-form"),
-    modal: document.getElementById("cover-modal"),
+    coverModal: document.getElementById("cover-modal"),
     modalCover: document.getElementById("modal-cover"),
     modalTitle: document.getElementById("modal-title"),
     modalMeta: document.getElementById("modal-meta"),
+    wishlistModal: document.getElementById("wishlist-modal"),
     toast: document.getElementById("toast"),
     exportBtn: document.getElementById("btn-export"),
     importFile: document.getElementById("import-file"),
+    themeBtn: document.getElementById("btn-theme"),
+    addWishlistBtn: document.getElementById("btn-add-wishlist"),
   };
+
+  const dropdowns = {};
+  let openDropdown = null;
 
   function emptyStore() {
     return { version: 1, home: {}, horrible: {}, wishlist: [] };
@@ -82,16 +91,67 @@
     }, 2400);
   }
 
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function matchesQuery(haystack, query) {
+    if (!query) return true;
+    return haystack.toLowerCase().includes(query.trim().toLowerCase());
+  }
+
+  function loadTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      return saved === "dark" ? "dark" : "light";
+    } catch (err) {
+      return "light";
+    }
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", state.theme);
+    document.querySelector('meta[name="theme-color"]').setAttribute(
+      "content",
+      state.theme === "dark" ? "#0a0a0a" : "#ffffff"
+    );
+    els.themeBtn.setAttribute("aria-pressed", String(state.theme === "dark"));
+    try {
+      localStorage.setItem(THEME_KEY, state.theme);
+    } catch (err) {
+      /* ignore quota / private mode */
+    }
+  }
+
   function loadStore() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return emptyStore();
-      const parsed = JSON.parse(raw);
-      return normalizeStore(parsed);
+      return normalizeStore(JSON.parse(raw));
     } catch (err) {
       console.warn("Không đọc được dữ liệu đã lưu", err);
       return emptyStore();
     }
+  }
+
+  function normalizeHorribleValue(value) {
+    if (typeof value === "string") {
+      return HORRIBLE_STATUSES.some((s) => s.id === value)
+        ? { status: value, completedAt: "" }
+        : null;
+    }
+    if (!value || typeof value !== "object") return null;
+    const status = HORRIBLE_STATUSES.some((s) => s.id === value.status) ? value.status : null;
+    if (!status) return null;
+    return {
+      status,
+      completedAt: typeof value.completedAt === "string" ? value.completedAt : "",
+    };
   }
 
   function normalizeStore(parsed) {
@@ -109,8 +169,8 @@
     });
     const horrible = parsed.horrible && typeof parsed.horrible === "object" ? parsed.horrible : {};
     Object.entries(horrible).forEach(([id, value]) => {
-      const status = typeof value === "string" ? value : value && value.status;
-      if (HORRIBLE_STATUSES.some((s) => s.id === status)) next.horrible[id] = status;
+      const rec = normalizeHorribleValue(value);
+      if (rec) next.horrible[id] = rec.completedAt ? rec : rec.status;
     });
     if (Array.isArray(parsed.wishlist)) {
       next.wishlist = parsed.wishlist
@@ -122,13 +182,30 @@
           category: typeof item.category === "string" ? item.category : "",
           note: typeof item.note === "string" ? item.note : "",
           status: HORRIBLE_STATUSES.some((s) => s.id === item.status) ? item.status : "need",
+          completedAt: typeof item.completedAt === "string" ? item.completedAt : "",
         }));
     }
     return next;
   }
 
+  function persistHorrible() {
+    const out = {};
+    Object.entries(state.store.horrible).forEach(([id, value]) => {
+      const rec = normalizeHorribleValue(value);
+      if (!rec) return;
+      out[id] = rec.completedAt ? rec : rec.status;
+    });
+    return out;
+  }
+
   function saveStore() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.store));
+    const payload = {
+      version: 1,
+      home: state.store.home,
+      horrible: persistHorrible(),
+      wishlist: state.store.wishlist,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }
 
   function homeRecord(id) {
@@ -138,17 +215,45 @@
     return state.store.home[id];
   }
 
+  function horribleRecord(book) {
+    const stored = normalizeHorribleValue(state.store.horrible[book.id]);
+    if (stored) return stored;
+    return { status: book.defaultOwned ? "owned" : "need", completedAt: "" };
+  }
+
   function horribleStatus(book) {
-    if (state.store.horrible[book.id]) return state.store.horrible[book.id];
-    return book.defaultOwned ? "owned" : "need";
+    return horribleRecord(book).status;
+  }
+
+  function homeCompleted(status) {
+    return status === "done" || status === "reread";
+  }
+
+  function hasVn(book) {
+    return book.vnStatus === "vn" || Boolean(book.titleVn);
+  }
+
+  function seriesPublisher(seriesId) {
+    const series = state.horrible.series.find((s) => s.id === seriesId);
+    if (!series) return "";
+    const match = String(series.vnName || "").match(/NXB [^)]+/);
+    return match ? match[0] : "";
+  }
+
+  function vnBadge(book) {
+    if (!hasVn(book)) return `<span class="badge badge-missing">Chưa có bản VN</span>`;
+    const publisher = seriesPublisher(book.series);
+    const label = publisher ? `Bản dịch VN · ${publisher}` : "Bản dịch VN";
+    return `<span class="badge badge-vn">${escapeHtml(label)}</span>`;
   }
 
   function setHomeStatus(id, status) {
     const rec = homeRecord(id);
     rec.status = status;
-    if (status === "done") rec.completedAt = rec.completedAt || todayStamp();
+    if (homeCompleted(status)) rec.completedAt = rec.completedAt || todayStamp();
+    else rec.completedAt = "";
     saveStore();
-    renderHome();
+    renderAll();
   }
 
   function setHomeNote(id, note) {
@@ -157,69 +262,232 @@
   }
 
   function setHorribleStatus(id, status) {
-    state.store.horrible[id] = status;
+    const prev = normalizeHorribleValue(state.store.horrible[id]) || { status: "need", completedAt: "" };
+    const next = {
+      status,
+      completedAt: status === "read" ? prev.completedAt || todayStamp() : "",
+    };
+    state.store.horrible[id] = next.completedAt ? next : next.status;
     saveStore();
-    renderHorrible();
+    renderAll();
   }
 
-  function weightClass(weight) {
-    if (weight === "Nhẹ đà") return "badge-weight-nhe";
-    if (weight === "Đô nặng") return "badge-weight-nang";
-    return "";
+  function setCustomStatus(id, status) {
+    const item = state.store.wishlist.find((w) => w.id === id);
+    if (!item) return;
+    item.status = status;
+    item.completedAt = status === "read" ? item.completedAt || todayStamp() : "";
+    saveStore();
+    renderAll();
   }
 
-  function escapeHtml(value) {
-    return String(value ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  function spriteStyle(cover) {
+    return `background-image:url('horrible-sprites/${cover.sprite}');background-size:${cover.backgroundSize};background-position:${cover.backgroundPosition};`;
   }
 
-  function matchesQuery(haystack, query) {
-    if (!query) return true;
-    return haystack.toLowerCase().includes(query.trim().toLowerCase());
+  function planCoverThumb(book, extraClass) {
+    return `<button type="button" class="cover-btn ${extraClass || ""}" data-open-cover="plan" data-id="${book.id}" aria-label="Xem bìa ${escapeHtml(book.title)}">
+      <img src="covers/${book.id}.jpg" alt="Bìa ${escapeHtml(book.title)}" width="260" height="380" loading="lazy" decoding="async">
+    </button>`;
   }
 
-  function homeCompleted(status) {
-    return status === "done" || status === "reread";
+  function horribleCoverThumb(book, clickable) {
+    if (book.cover) {
+      const inner = `<span class="sprite-cover" style="${spriteStyle(book.cover)}"></span>`;
+      if (!clickable) return `<div class="thumb thumb-horrible">${inner}</div>`;
+      return `<button type="button" class="sprite-cover" style="${spriteStyle(book.cover)}" data-open-cover="horrible" data-id="${book.id}" aria-label="Xem bìa ${escapeHtml(book.titleVn || book.titleEn)}"></button>`;
+    }
+    const label = book.kind === "special" ? "Đặc biệt" : "Chưa có ảnh";
+    return `<div class="cover-fallback">${escapeHtml(label)}</div>`;
   }
 
-  function renderHomeStats() {
-    const books = state.plan.books;
-    let done = 0;
-    let reading = 0;
-    const byQuarter = {};
-    state.plan.quarters.forEach((q) => {
-      byQuarter[q.id] = { done: 0, total: q.bookIds.length };
+  function collectedReadBooks() {
+    const items = [];
+    state.plan.books.forEach((book) => {
+      const rec = homeRecord(book.id);
+      if (!homeCompleted(rec.status)) return;
+      items.push({
+        source: "plan",
+        id: book.id,
+        title: book.title,
+        subtitle: book.author,
+        completedAt: rec.completedAt || "",
+        status: rec.status,
+        book,
+      });
     });
-    books.forEach((book) => {
+    state.horrible.books.forEach((book) => {
+      const rec = horribleRecord(book);
+      if (rec.status !== "read") return;
+      items.push({
+        source: "horrible",
+        id: book.id,
+        title: hasVn(book) ? book.titleVn : book.titleEn,
+        subtitle: [book.titleEn !== (hasVn(book) ? book.titleVn : book.titleEn) ? book.titleEn : "", book.author]
+          .filter(Boolean)
+          .join(" · "),
+        completedAt: rec.completedAt || "",
+        status: rec.status,
+        book,
+      });
+    });
+    state.store.wishlist.forEach((item) => {
+      if (item.status !== "read") return;
+      items.push({
+        source: "horrible",
+        id: item.id,
+        title: item.title,
+        subtitle: item.author || "Wishlist",
+        completedAt: item.completedAt || "",
+        status: item.status,
+        custom: item,
+      });
+    });
+    items.sort((a, b) => {
+      if (a.completedAt && b.completedAt) return b.completedAt.localeCompare(a.completedAt);
+      if (a.completedAt) return -1;
+      if (b.completedAt) return 1;
+      return a.title.localeCompare(b.title, "vi");
+    });
+    return items;
+  }
+
+  function collectedReadingBooks() {
+    return state.plan.books
+      .filter((book) => homeRecord(book.id).status === "reading")
+      .map((book) => ({ book, rec: homeRecord(book.id) }));
+  }
+
+  function homeCounts() {
+    let planDone = 0;
+    let planReading = 0;
+    state.plan.books.forEach((book) => {
       const status = homeRecord(book.id).status;
-      if (homeCompleted(status)) {
-        done += 1;
-        byQuarter[book.quarter].done += 1;
-      }
-      if (status === "reading") reading += 1;
+      if (homeCompleted(status)) planDone += 1;
+      if (status === "reading") planReading += 1;
     });
-    const pct = Math.round((done / books.length) * 100);
-    els.homeStats.innerHTML = `
-      <div class="stats-top">
-        <div><p class="stat-kicker">Đã hoàn thành</p><p class="stat-value">${done} / ${books.length}</p></div>
-        <div><p class="stat-kicker">Đang đọc</p><p class="stat-value">${reading}</p></div>
-        <div><p class="stat-kicker">Còn lại</p><p class="stat-value">${books.length - done}</p></div>
-        <div><p class="stat-kicker">Tiến độ năm</p><p class="stat-value">${pct}%</p></div>
-      </div>
-      <div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
-      <div class="quarter-badges">
-        ${state.plan.quarters
-          .map((q) => `<span class="q-badge">${QUARTER_LABEL[q.id]} · ${byQuarter[q.id].done}/${byQuarter[q.id].total}</span>`)
-          .join("")}
-      </div>
-    `;
+    let horribleOwned = 0;
+    let horribleRead = 0;
+    state.horrible.books.forEach((book) => {
+      const status = horribleStatus(book);
+      if (status === "owned" || status === "read") horribleOwned += 1;
+      if (status === "read") horribleRead += 1;
+    });
+    const customRead = state.store.wishlist.filter((w) => w.status === "read").length;
+    return {
+      readTotal: planDone + horribleRead + customRead,
+      reading: planReading,
+      planDone,
+      planTotal: state.plan.books.length,
+      horribleOwned,
+      horribleTotal: state.horrible.books.length,
+      horribleRead,
+    };
   }
 
-  function filteredHomeBooks() {
-    const f = state.homeFilters;
+  function renderHome() {
+    const c = homeCounts();
+    els.homeScores.innerHTML = `
+      <button type="button" class="score-card" data-home-jump="read">
+        <p class="score-num up">${c.readTotal}</p>
+        <p class="score-label">Đã đọc năm nay</p>
+      </button>
+      <button type="button" class="score-card" data-home-jump="reading">
+        <p class="score-num pri">${c.reading}</p>
+        <p class="score-label">Đang đọc</p>
+      </button>
+      <button type="button" class="score-card" data-home-jump="plan">
+        <p class="score-num">${c.planDone} / ${c.planTotal}</p>
+        <p class="score-label">Reading plan</p>
+      </button>
+      <button type="button" class="score-card" data-home-jump="horrible">
+        <p class="score-num">${c.horribleOwned} / ${c.horribleTotal}</p>
+        <p class="score-label">Horrible Science · ${c.horribleRead} đã đọc</p>
+      </button>
+    `;
+
+    els.homeQuarters.innerHTML = state.plan.quarters
+      .map((q) => {
+        const total = q.bookIds.length;
+        const done = q.bookIds.filter((id) => homeCompleted(homeRecord(id).status)).length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        return `
+          <button type="button" class="q-item" data-quarter-jump="${q.id}">
+            <p class="q-name">${QUARTER_LABEL[q.id]}</p>
+            <p class="q-count">${done} / ${total}</p>
+            <div class="q-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+          </button>
+        `;
+      })
+      .join("");
+
+    const readBooks = collectedReadBooks();
+    if (!readBooks.length) {
+      els.homeReadList.innerHTML = `
+        <div class="empty">
+          <p>Chưa có cuốn nào được đánh dấu đã đọc.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-outline" data-tab="plan">Mở Reading plan</button>
+            <button type="button" class="btn btn-outline" data-tab="horrible">Mở Horrible Science</button>
+          </div>
+        </div>
+      `;
+    } else {
+      els.homeReadList.innerHTML = `<div class="read-list">${readBooks
+        .map((item) => {
+          const cover =
+            item.source === "plan"
+              ? `<div class="thumb thumb-home"><img src="covers/${item.book.id}.jpg" alt="" width="48" height="70"></div>`
+              : item.book
+                ? item.book.cover
+                  ? `<div class="thumb thumb-horrible"><span class="sprite-cover" style="${spriteStyle(item.book.cover)}"></span></div>`
+                  : `<div class="thumb cover-fallback">HS</div>`
+                : `<div class="thumb cover-fallback">WL</div>`;
+          const source = item.source === "plan" ? "Reading plan" : "Horrible";
+          const date = item.completedAt ? `<p class="done-date">${formatDate(item.completedAt)}</p>` : "";
+          return `
+            <article class="read-item">
+              ${cover}
+              <div>
+                <h3>${escapeHtml(item.title)}</h3>
+                <p class="meta">${escapeHtml(item.subtitle)}</p>
+                ${date}
+              </div>
+              <span class="source-tag">${source}</span>
+            </article>
+          `;
+        })
+        .join("")}</div>`;
+    }
+
+    const reading = collectedReadingBooks();
+    els.homeReadingBlock.hidden = reading.length === 0;
+    els.homeReadingList.innerHTML = reading
+      .map(({ book }) => {
+        return `
+          <article class="reading-item">
+            <div class="thumb thumb-home"><img src="covers/${book.id}.jpg" alt="" width="48" height="70"></div>
+            <div>
+              <h3>${escapeHtml(book.title)}</h3>
+              <p class="meta">${escapeHtml(book.author)}</p>
+            </div>
+            <button type="button" class="btn btn-outline" data-mark-read="${book.id}">Đánh dấu đã đọc</button>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function planStatusCounts() {
+    const counts = { unread: 0, reading: 0, done: 0, reread: 0 };
+    state.plan.books.forEach((book) => {
+      counts[homeRecord(book.id).status] += 1;
+    });
+    return counts;
+  }
+
+  function filteredPlanBooks() {
+    const f = state.planFilters;
     return state.plan.books.filter((book) => {
       const rec = homeRecord(book.id);
       if (f.quarter !== "all" && book.quarter !== f.quarter) return false;
@@ -233,50 +501,40 @@
     });
   }
 
-  function homeCard(book) {
+  function planCard(book) {
     const rec = homeRecord(book.id);
     const formatLabel = book.format === "ebook" ? "Ebook" : "Sách giấy";
     const original =
       book.originalTitle && book.originalTitle !== book.title
         ? `<p class="orig">${escapeHtml(book.originalTitle)}</p>`
         : "";
-    const publisher = book.publisher ? ` · ${escapeHtml(book.publisher)}` : "";
-    const pairing = book.pairingTip ? `<p class="pair">Gợi ý đọc kèm: ${escapeHtml(book.pairingTip)}</p>` : "";
-    const reread = book.rereadCandidate ? `<span class="badge badge-reread">Gợi ý đọc lại</span>` : "";
+    const reread = book.rereadCandidate ? `<span class="badge">Gợi ý đọc lại</span>` : "";
     const noteOpen = rec.note ? "is-open" : "";
+    const donePressed = rec.status === "done" || rec.status === "reread";
     return `
       <article class="book-card" data-book-id="${book.id}">
-        <button type="button" class="cover-btn" data-open-cover="home" data-id="${book.id}" aria-label="Xem bìa ${escapeHtml(book.title)}">
-          <img src="covers/${book.id}.jpg" alt="Bìa ${escapeHtml(book.title)}" width="260" height="380" loading="lazy" decoding="async">
-        </button>
+        ${planCoverThumb(book)}
         <div class="card-body">
           <div class="badges">
-            <span class="badge badge-q">${QUARTER_LABEL[book.quarter]}</span>
-            <span class="badge ${book.format === "ebook" ? "badge-ebook" : "badge-paper"}">${formatLabel}</span>
-            <span class="badge">${escapeHtml(book.domain)}</span>
-            <span class="badge ${weightClass(book.weight)}">${escapeHtml(book.weight)}</span>
+            <span class="badge">${QUARTER_LABEL[book.quarter]}</span>
+            <span class="badge">${formatLabel}</span>
+            <span class="badge">${escapeHtml(book.weight)}</span>
             ${reread}
           </div>
           <h3>${escapeHtml(book.title)}</h3>
           ${original}
-          <p class="meta">${escapeHtml(book.author)}${publisher}</p>
+          <p class="meta">${escapeHtml(book.author)}</p>
           <p class="why">${escapeHtml(book.whyHere)}</p>
-          ${pairing}
+          ${rec.completedAt ? `<p class="done-date">${formatDate(rec.completedAt)}</p>` : ""}
           <div class="controls">
-            <label class="check-done">
-              <input type="checkbox" data-home-done="${book.id}" ${rec.status === "done" ? "checked" : ""}>
-              Đánh dấu đã đọc
-            </label>
-            <div class="status-row" role="group" aria-label="Trạng thái ${escapeHtml(book.title)}">
-              ${HOME_STATUSES.map(
-                (s) =>
-                  `<button type="button" class="status-chip${rec.status === s.id ? " is-active" : ""}" data-home-status="${book.id}" data-status="${s.id}">${s.label}</button>`
-              ).join("")}
+            <button type="button" class="btn btn-outline" data-plan-done="${book.id}" aria-pressed="${donePressed}">Đã đọc</button>
+            <div class="dd" data-dd="plan-card-${book.id}" data-card-status="${book.id}">
+              <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">${HOME_STATUSES.find((s) => s.id === rec.status).label}</button>
+              <div class="dd-menu" hidden role="listbox"></div>
             </div>
-            ${rec.completedAt ? `<p class="done-date">Hoàn thành ngày ${formatDate(rec.completedAt)}</p>` : ""}
-            <button type="button" class="note-toggle" data-note-toggle="${book.id}">${rec.note ? "Sửa ghi chú" : "Thêm ghi chú"}</button>
+            <button type="button" class="note-toggle" data-note-toggle="${book.id}">${rec.note ? "Ghi chú" : "Ghi chú"}</button>
             <div class="note-box ${noteOpen}" data-note-box="${book.id}">
-              <input class="note-input" data-home-note="${book.id}" maxlength="280" value="${escapeHtml(rec.note)}" placeholder="Ghi chú ngắn của anh…">
+              <input class="note-input" data-plan-note="${book.id}" maxlength="280" value="${escapeHtml(rec.note)}" placeholder="Ghi chú của anh">
             </div>
           </div>
         </div>
@@ -284,116 +542,94 @@
     `;
   }
 
-  function renderHome() {
-    renderHomeStats();
-    const books = filteredHomeBooks();
-    els.homeCount.textContent = `Đang hiện ${books.length} / ${state.plan.books.length} cuốn`;
+  function renderPlan() {
+    const counts = planStatusCounts();
+    els.planScores.innerHTML = HOME_STATUSES.map((s) => {
+      const pressed = state.planFilters.status === s.id;
+      return `
+        <button type="button" class="score-card" data-plan-status-filter="${s.id}" aria-pressed="${pressed}">
+          <p class="score-num ${s.id === "done" || s.id === "reread" ? "up" : s.id === "reading" ? "pri" : ""}">${counts[s.id]}</p>
+          <p class="score-label">${s.label}</p>
+        </button>
+      `;
+    }).join("");
+
+    const books = filteredPlanBooks();
     if (!books.length) {
-      els.homeList.innerHTML = `<div class="empty">Không có cuốn nào khớp bộ lọc hiện tại.</div>`;
-      return;
+      els.planList.innerHTML = `<div class="empty">Không có cuốn nào khớp bộ lọc hiện tại.</div>`;
+    } else {
+      els.planList.innerHTML = books.map(planCard).join("");
+      books.forEach((book) => {
+        const rec = homeRecord(book.id);
+        mountDropdown(`plan-card-${book.id}`, {
+          labelPrefix: "",
+          value: rec.status,
+          options: HOME_STATUSES.map((s) => ({ value: s.id, label: s.label })),
+          onChange: (value) => setHomeStatus(book.id, value),
+          compact: true,
+        });
+      });
     }
-    const groups = state.plan.quarters
-      .map((quarter) => {
-        const items = books.filter((b) => b.quarter === quarter.id);
-        if (!items.length) return "";
-        return `
-          <section class="book-group">
-            <div class="group-head">
-              <h2>${escapeHtml(quarter.name)}</h2>
-              <p>${QUARTER_LABEL[quarter.id]} · ${items.length} cuốn đang hiện</p>
-            </div>
-            <div class="card-grid">${items.map(homeCard).join("")}</div>
-          </section>
-        `;
-      })
-      .join("");
-    els.homeList.innerHTML = groups;
+    syncDropdown("plan-quarter", state.planFilters.quarter);
+    syncDropdown("plan-format", state.planFilters.format);
+    syncDropdown("plan-status", state.planFilters.status);
+    syncDropdown("plan-domain", state.planFilters.domain);
   }
 
-  function seriesCounts(seriesId) {
-    const books = state.horrible.books.filter((b) => seriesId === "all" || b.series === seriesId);
-    const owned = books.filter((b) => horribleStatus(b) === "owned" || horribleStatus(b) === "read").length;
-    const read = books.filter((b) => horribleStatus(b) === "read").length;
-    const need = books.filter((b) => horribleStatus(b) === "need").length;
-    return { total: books.length, owned, read, need };
-  }
-
-  function renderHorribleStats() {
-    const all = seriesCounts("all");
-    const pct = Math.round((all.owned / all.total) * 100);
-    els.horribleStats.innerHTML = `
-      <div class="stats-top">
-        <div><p class="stat-kicker">Đã có trên kệ</p><p class="stat-value">${all.owned} / ${all.total}</p></div>
-        <div><p class="stat-kicker">Cần mua</p><p class="stat-value">${all.need}</p></div>
-        <div><p class="stat-kicker">Đã đọc</p><p class="stat-value">${all.read}</p></div>
-        <div><p class="stat-kicker">Tiến độ sưu tầm</p><p class="stat-value">${pct}%</p></div>
-      </div>
-      <div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
-    `;
-    els.seriesSummaries.innerHTML = state.horrible.series
-      .map((series) => {
-        const c = seriesCounts(series.id);
-        return `<div class="series-summary"><strong>${escapeHtml(series.short)}</strong> · Đã có ${c.owned} / ${c.total} · Cần mua ${c.need}</div>`;
-      })
-      .join("");
+  function horribleCounts() {
+    const books = state.horrible.books;
+    return {
+      vn: books.filter(hasVn).length,
+      need: books.filter((b) => horribleStatus(b) === "need").length,
+      owned: books.filter((b) => horribleStatus(b) === "owned" || horribleStatus(b) === "read").length,
+      read: books.filter((b) => horribleStatus(b) === "read").length,
+    };
   }
 
   function filteredHorribleBooks() {
     const f = state.horribleFilters;
-    return state.horrible.books.filter((book) => {
+    const items = state.horrible.books.filter((book) => {
       if (f.series !== "all" && book.series !== f.series) return false;
-      if (f.vn !== "all" && book.vnStatus !== f.vn) return false;
-      if (f.kind === "main" && book.kind === "special") return false;
-      if (f.kind === "special" && book.kind !== "special") return false;
+      if (f.vn === "vn" && !hasVn(book)) return false;
+      if (f.vn === "missing" && hasVn(book)) return false;
+      if (f.kind === "main" && book.kind !== "main") return false;
+      if (f.kind === "special" && book.kind === "main") return false;
       if (f.status !== "all" && horribleStatus(book) !== f.status) return false;
       const blob = [book.id, book.titleEn, book.titleVn, book.author, book.seriesName, book.note, book.vnStatusLabel]
         .filter(Boolean)
         .join(" ");
       return matchesQuery(blob, f.q);
     });
-  }
-
-  function spriteStyle(cover) {
-    return `background-image:url('horrible-sprites/${cover.sprite}');background-size:${cover.backgroundSize};background-position:${cover.backgroundPosition};`;
-  }
-
-  function horribleCover(book) {
-    if (book.cover) {
-      return `<button type="button" class="sprite-cover" style="${spriteStyle(book.cover)}" data-open-cover="horrible" data-id="${book.id}" aria-label="Xem bìa ${escapeHtml(book.titleEn)}"></button>`;
-    }
-    const label = book.kind === "special" ? "Bản đặc biệt" : "Chưa có ảnh bìa";
-    return `<div class="cover-fallback">${escapeHtml(label)}<br>${escapeHtml(book.seriesName.split(" ")[0])}</div>`;
+    items.sort((a, b) => {
+      const av = hasVn(a) ? 0 : 1;
+      const bv = hasVn(b) ? 0 : 1;
+      if (av !== bv) return av - bv;
+      return 0;
+    });
+    return items;
   }
 
   function horribleCard(book) {
     const status = horribleStatus(book);
-    const vnBadge =
-      book.vnStatus === "vn"
-        ? `<span class="badge badge-vn">Có bản VN</span>`
-        : `<span class="badge badge-missing">Thiếu ở VN</span>`;
+    const primary = hasVn(book) ? book.titleVn : book.titleEn;
+    const secondary = hasVn(book) ? `<p class="orig">${escapeHtml(book.titleEn)}</p>` : "";
     const kindLabel = book.kind === "special" ? "Đặc biệt" : book.kind === "shelf" ? "Kệ kèm" : "Sách chính";
-    const vnTitle = book.titleVn ? `<p class="orig">${escapeHtml(book.titleVn)}</p>` : "";
-    const note = book.note ? `<p class="note-line">${escapeHtml(book.note)}</p>` : "";
     return `
       <article class="horrible-card" data-horrible-id="${book.id}">
-        ${horribleCover(book)}
+        ${horribleCoverThumb(book, true)}
         <div class="card-body">
           <div class="badges">
+            ${vnBadge(book)}
             <span class="badge">${escapeHtml(book.seriesName)}</span>
             <span class="badge">${kindLabel}</span>
-            ${vnBadge}
-            ${book.defaultOwned ? `<span class="badge badge-owned">Anh đã có sẵn</span>` : ""}
           </div>
-          <h3>${escapeHtml(book.titleEn)}</h3>
-          ${vnTitle}
+          <h3>${escapeHtml(primary)}</h3>
+          ${secondary}
           <p class="meta">${escapeHtml(book.author)}${book.year ? ` · ${book.year}` : ""}</p>
-          ${note}
           <div class="controls">
-            <div class="status-row" role="group" aria-label="Trạng thái ${escapeHtml(book.titleEn)}">
-              ${HORRIBLE_STATUSES.map(
-                (s) =>
-                  `<button type="button" class="status-chip${status === s.id ? " is-active" : ""}" data-horrible-status="${book.id}" data-hstatus="${s.id}">${s.label}</button>`
-              ).join("")}
+            <div class="dd" data-dd="horrible-card-${book.id}">
+              <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">${HORRIBLE_STATUSES.find((s) => s.id === status).label}</button>
+              <div class="dd-menu" hidden role="listbox"></div>
             </div>
           </div>
         </div>
@@ -402,37 +638,53 @@
   }
 
   function renderHorrible() {
-    renderHorribleStats();
+    const counts = horribleCounts();
+    const tiles = [
+      { id: "vn", label: "Có bản dịch VN", value: counts.vn, filter: "vn" },
+      { id: "need", label: "Cần mua", value: counts.need, filter: "need" },
+      { id: "owned", label: "Đã có", value: counts.owned, filter: "owned" },
+      { id: "read", label: "Đã đọc", value: counts.read, filter: "read" },
+    ];
+    els.horribleScores.innerHTML = tiles
+      .map((tile) => {
+        const pressed =
+          tile.id === "vn" ? state.horribleFilters.vn === "vn" : state.horribleFilters.status === tile.filter;
+        const numClass = tile.id === "read" ? "up" : tile.id === "vn" ? "pri" : "";
+        return `
+          <button type="button" class="score-card" data-horrible-tile="${tile.id}" aria-pressed="${pressed}">
+            <p class="score-num ${numClass}">${tile.value}</p>
+            <p class="score-label">${tile.label}</p>
+          </button>
+        `;
+      })
+      .join("");
+
     const books = filteredHorribleBooks();
-    els.horribleCount.textContent = `Đang hiện ${books.length} / ${state.horrible.books.length} mục`;
     if (!books.length) {
       els.horribleList.innerHTML = `<div class="empty">Không có cuốn Horrible nào khớp bộ lọc hiện tại.</div>`;
     } else {
-      const seriesOrder = state.horrible.series;
-      els.horribleList.innerHTML = seriesOrder
-        .map((series) => {
-          const items = books.filter((b) => b.series === series.id);
-          if (!items.length) return "";
-          const c = seriesCounts(series.id);
-          return `
-            <section class="horrible-group">
-              <div class="group-head">
-                <h2>${escapeHtml(series.name)}</h2>
-                <p>${escapeHtml(series.vnName)} · Đã có ${c.owned} / ${c.total} · Cần mua ${c.need}</p>
-              </div>
-              <div class="horrible-grid">${items.map(horribleCard).join("")}</div>
-            </section>
-          `;
-        })
-        .join("");
+      els.horribleList.innerHTML = books.map(horribleCard).join("");
+      books.forEach((book) => {
+        mountDropdown(`horrible-card-${book.id}`, {
+          labelPrefix: "",
+          value: horribleStatus(book),
+          options: HORRIBLE_STATUSES.map((s) => ({ value: s.id, label: s.label })),
+          onChange: (value) => setHorribleStatus(book.id, value),
+          compact: true,
+        });
+      });
     }
+    syncDropdown("horrible-series", state.horribleFilters.series);
+    syncDropdown("horrible-vn", state.horribleFilters.vn);
+    syncDropdown("horrible-kind", state.horribleFilters.kind);
+    syncDropdown("horrible-status", state.horribleFilters.status);
     renderCustomWishlist();
   }
 
   function renderCustomWishlist() {
     const items = state.store.wishlist;
     if (!items.length) {
-      els.customList.innerHTML = `<div class="empty">Chưa có sách tự thêm. Anh điền form phía trên để bắt đầu wishlist riêng.</div>`;
+      els.customList.innerHTML = `<div class="empty">Chưa có sách tự thêm.</div>`;
       return;
     }
     els.customList.innerHTML = items
@@ -448,53 +700,252 @@
               <p class="meta">${escapeHtml(item.author || "Chưa ghi tác giả")}</p>
               ${item.note ? `<p class="why">${escapeHtml(item.note)}</p>` : ""}
               <div class="controls">
-                <label class="check-done">
-                  <input type="checkbox" data-custom-done="${escapeHtml(item.id)}" ${item.status !== "need" ? "checked" : ""}>
-                  Đã mua / đã xử lý
-                </label>
-                <div class="status-row">
-                  ${HORRIBLE_STATUSES.map(
-                    (s) =>
-                      `<button type="button" class="status-chip${item.status === s.id ? " is-active" : ""}" data-custom-status="${escapeHtml(item.id)}" data-hstatus="${s.id}">${s.label}</button>`
-                  ).join("")}
-                  <button type="button" class="status-chip" data-custom-remove="${escapeHtml(item.id)}">Xóa</button>
+                <div class="dd" data-dd="custom-card-${escapeHtml(item.id)}">
+                  <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">${HORRIBLE_STATUSES.find((s) => s.id === item.status).label}</button>
+                  <div class="dd-menu" hidden role="listbox"></div>
                 </div>
+                <button type="button" class="btn btn-outline" data-custom-remove="${escapeHtml(item.id)}">Xóa</button>
               </div>
             </div>
           </article>
         `;
       })
       .join("");
+    items.forEach((item) => {
+      mountDropdown(`custom-card-${item.id}`, {
+        labelPrefix: "",
+        value: item.status,
+        options: HORRIBLE_STATUSES.map((s) => ({ value: s.id, label: s.label })),
+        onChange: (value) => setCustomStatus(item.id, value),
+        compact: true,
+      });
+    });
   }
 
-  function fillDomainOptions() {
-    const domains = [...new Set(state.plan.books.map((b) => b.domain))].sort((a, b) => a.localeCompare(b, "vi"));
-    els.homeDomain.innerHTML =
-      `<option value="all">Tất cả chủ đề</option>` +
-      domains.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
-  }
-
-  function fillSeriesPills() {
-    els.seriesPills.innerHTML =
-      `<button type="button" class="pill is-active" data-series="all">Tất cả</button>` +
-      state.horrible.series
-        .map((s) => `<button type="button" class="pill" data-series="${s.id}">${escapeHtml(s.short)}</button>`)
-        .join("");
+  function renderAll() {
+    closeDropdown();
+    renderHome();
+    renderPlan();
+    renderHorrible();
   }
 
   function setTab(tab) {
     state.tab = tab;
-    const roadmap = tab === "roadmap";
-    els.tabRoadmap.classList.toggle("is-active", roadmap);
-    els.tabWishlist.classList.toggle("is-active", !roadmap);
-    els.tabRoadmap.setAttribute("aria-selected", String(roadmap));
-    els.tabWishlist.setAttribute("aria-selected", String(!roadmap));
-    els.panelRoadmap.hidden = !roadmap;
-    els.panelWishlist.hidden = roadmap;
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      const active = btn.getAttribute("data-tab") === tab;
+      btn.classList.toggle("is-active", active);
+      if (active) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
+    });
+    Object.entries(els.panels).forEach(([id, panel]) => {
+      panel.hidden = id !== tab;
+    });
+    closeDropdown();
+  }
+
+  function fillStaticDropdowns() {
+    mountDropdown("plan-quarter", {
+      labelPrefix: "Quý",
+      value: "all",
+      options: [
+        { value: "all", label: "Tất cả" },
+        { value: "Q1", label: "Q1" },
+        { value: "Q2", label: "Q2" },
+        { value: "Q3", label: "Q3" },
+        { value: "Q4", label: "Q4" },
+        { value: "REF", label: "Kệ tra cứu" },
+      ],
+      onChange: (value) => {
+        state.planFilters.quarter = value;
+        renderPlan();
+      },
+    });
+    mountDropdown("plan-format", {
+      labelPrefix: "Định dạng",
+      value: "all",
+      options: [
+        { value: "all", label: "Tất cả" },
+        { value: "paperback", label: "Sách giấy" },
+        { value: "ebook", label: "Ebook" },
+      ],
+      onChange: (value) => {
+        state.planFilters.format = value;
+        renderPlan();
+      },
+    });
+    mountDropdown("plan-status", {
+      labelPrefix: "Trạng thái",
+      value: "all",
+      options: [{ value: "all", label: "Tất cả" }, ...HOME_STATUSES.map((s) => ({ value: s.id, label: s.label }))],
+      onChange: (value) => {
+        state.planFilters.status = value;
+        renderPlan();
+      },
+    });
+    const domains = [...new Set(state.plan.books.map((b) => b.domain))].sort((a, b) => a.localeCompare(b, "vi"));
+    mountDropdown("plan-domain", {
+      labelPrefix: "Chủ đề",
+      value: "all",
+      options: [{ value: "all", label: "Tất cả" }, ...domains.map((d) => ({ value: d, label: d }))],
+      onChange: (value) => {
+        state.planFilters.domain = value;
+        renderPlan();
+      },
+    });
+    mountDropdown("horrible-series", {
+      labelPrefix: "Bộ sách",
+      value: "all",
+      options: [
+        { value: "all", label: "Tất cả 6 bộ" },
+        ...state.horrible.series.map((s) => ({
+          value: s.id,
+          label: `${s.name} (${s.counts.total})`,
+        })),
+      ],
+      onChange: (value) => {
+        state.horribleFilters.series = value;
+        renderHorrible();
+      },
+    });
+    mountDropdown("horrible-vn", {
+      labelPrefix: "Bản dịch VN",
+      value: "all",
+      options: [
+        { value: "all", label: "Tất cả" },
+        { value: "vn", label: "Chỉ bản dịch VN" },
+        { value: "missing", label: "Chưa có bản VN" },
+      ],
+      onChange: (value) => {
+        state.horribleFilters.vn = value;
+        renderHorrible();
+      },
+    });
+    mountDropdown("horrible-kind", {
+      labelPrefix: "Loại",
+      value: "all",
+      options: [
+        { value: "all", label: "Tất cả" },
+        { value: "main", label: "Sách chính" },
+        { value: "special", label: "Đặc biệt" },
+      ],
+      onChange: (value) => {
+        state.horribleFilters.kind = value;
+        renderHorrible();
+      },
+    });
+    mountDropdown("horrible-status", {
+      labelPrefix: "Trạng thái",
+      value: "all",
+      options: [{ value: "all", label: "Tất cả" }, ...HORRIBLE_STATUSES.map((s) => ({ value: s.id, label: s.label }))],
+      onChange: (value) => {
+        state.horribleFilters.status = value;
+        renderHorrible();
+      },
+    });
+  }
+
+  function mountDropdown(id, config) {
+    const root = document.querySelector(`[data-dd="${CSS.escape(id)}"]`);
+    if (!root) return;
+    dropdowns[id] = { ...config, root };
+    const trigger = root.querySelector(".dd-trigger");
+    const menu = root.querySelector(".dd-menu");
+    trigger.onclick = (event) => {
+      event.stopPropagation();
+      if (openDropdown === id) closeDropdown();
+      else openDropdownMenu(id);
+    };
+    trigger.onkeydown = (event) => {
+      if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openDropdownMenu(id);
+      }
+    };
+    renderDropdownMenu(id);
+    syncDropdown(id, config.value);
+    menu.onclick = (event) => event.stopPropagation();
+  }
+
+  function renderDropdownMenu(id) {
+    const dd = dropdowns[id];
+    if (!dd) return;
+    const menu = dd.root.querySelector(".dd-menu");
+    menu.innerHTML = dd.options
+      .map((opt) => {
+        const selected = opt.value === dd.value;
+        return `<button type="button" class="dd-item${selected ? " is-active" : ""}" role="option" data-value="${escapeHtml(opt.value)}" aria-selected="${selected}">
+          <span class="dd-check">${selected ? "✓" : ""}</span>
+          <span>${escapeHtml(opt.label)}</span>
+        </button>`;
+      })
+      .join("");
+    menu.querySelectorAll(".dd-item").forEach((item) => {
+      item.addEventListener("click", () => {
+        chooseDropdown(id, item.getAttribute("data-value"));
+      });
+    });
+  }
+
+  function syncDropdown(id, value) {
+    const dd = dropdowns[id];
+    if (!dd) return;
+    dd.value = value;
+    const selected = dd.options.find((opt) => opt.value === value) || dd.options[0];
+    const trigger = dd.root.querySelector(".dd-trigger");
+    trigger.textContent = dd.labelPrefix ? `${dd.labelPrefix} · ${selected.label}` : selected.label;
+    renderDropdownMenu(id);
+  }
+
+  function positionMenu(root) {
+    const trigger = root.querySelector(".dd-trigger");
+    const menu = root.querySelector(".dd-menu");
+    const rect = trigger.getBoundingClientRect();
+    menu.hidden = false;
+    const menuRect = menu.getBoundingClientRect();
+    let left = rect.left;
+    let top = rect.bottom + 4;
+    if (left + menuRect.width > window.innerWidth - 8) left = window.innerWidth - menuRect.width - 8;
+    if (left < 8) left = 8;
+    if (top + menuRect.height > window.innerHeight - 8) top = Math.max(8, rect.top - menuRect.height - 4);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    menu.style.minWidth = `${Math.max(rect.width, 180)}px`;
+  }
+
+  function openDropdownMenu(id) {
+    closeDropdown();
+    const dd = dropdowns[id];
+    if (!dd) return;
+    const trigger = dd.root.querySelector(".dd-trigger");
+    const menu = dd.root.querySelector(".dd-menu");
+    openDropdown = id;
+    trigger.setAttribute("aria-expanded", "true");
+    positionMenu(dd.root);
+    const selected = menu.querySelector('[aria-selected="true"]') || menu.querySelector(".dd-item");
+    if (selected) selected.focus();
+  }
+
+  function closeDropdown() {
+    if (!openDropdown) return;
+    const dd = dropdowns[openDropdown];
+    if (dd) {
+      dd.root.querySelector(".dd-trigger").setAttribute("aria-expanded", "false");
+      dd.root.querySelector(".dd-menu").hidden = true;
+    }
+    openDropdown = null;
+  }
+
+  function chooseDropdown(id, value) {
+    const dd = dropdowns[id];
+    if (!dd) return;
+    closeDropdown();
+    dd.root.querySelector(".dd-trigger").focus();
+    if (dd.value === value) return;
+    dd.onChange(value);
   }
 
   function openCover(kind, id) {
-    if (kind === "home") {
+    if (kind === "plan") {
       const book = state.plan.books.find((b) => b.id === id);
       if (!book) return;
       els.modalCover.innerHTML = `<img src="covers/${book.id}.jpg" alt="Bìa ${escapeHtml(book.title)}">`;
@@ -507,13 +958,25 @@
       els.modalTitle.textContent = book.titleVn || book.titleEn;
       els.modalMeta.textContent = `${book.titleEn} · ${book.author}`;
     }
-    els.modal.hidden = false;
+    els.coverModal.hidden = false;
     document.body.style.overflow = "hidden";
   }
 
   function closeCover() {
-    els.modal.hidden = true;
+    els.coverModal.hidden = true;
     els.modalCover.innerHTML = "";
+    document.body.style.overflow = "";
+  }
+
+  function openWishlistModal() {
+    els.wishlistModal.hidden = false;
+    document.body.style.overflow = "hidden";
+    const input = els.wishlistForm.querySelector('input[name="title"]');
+    if (input) input.focus();
+  }
+
+  function closeWishlistModal() {
+    els.wishlistModal.hidden = true;
     document.body.style.overflow = "";
   }
 
@@ -521,7 +984,10 @@
     const payload = {
       key: STORAGE_KEY,
       exportedAt: new Date().toISOString(),
-      ...state.store,
+      version: 1,
+      home: state.store.home,
+      horrible: persistHorrible(),
+      wishlist: state.store.wishlist,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -536,11 +1002,9 @@
   async function importBackup(file) {
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text);
-      state.store = normalizeStore(parsed);
+      state.store = normalizeStore(JSON.parse(text));
       saveStore();
-      renderHome();
-      renderHorrible();
+      renderAll();
       toast("Đã nhập dữ liệu từ file JSON.");
     } catch (err) {
       console.error(err);
@@ -548,120 +1012,98 @@
     }
   }
 
-  function bindPills(root, attr, onChange) {
-    root.addEventListener("click", (event) => {
-      const btn = event.target.closest(`[${attr}]`);
-      if (!btn || !root.contains(btn)) return;
-      root.querySelectorAll(`[${attr}]`).forEach((el) => el.classList.toggle("is-active", el === btn));
-      onChange(btn.getAttribute(attr));
-    });
-  }
-
   function bindEvents() {
-    els.tabRoadmap.addEventListener("click", () => setTab("roadmap"));
-    els.tabWishlist.addEventListener("click", () => setTab("wishlist"));
-
-    bindPills(document.querySelector('[data-filter-group="quarter"]'), "data-quarter", (value) => {
-      state.homeFilters.quarter = value;
-      renderHome();
-    });
-    bindPills(document.querySelector('[data-filter-group="format"]'), "data-format", (value) => {
-      state.homeFilters.format = value;
-      renderHome();
-    });
-    bindPills(document.querySelector('[data-filter-group="status"]'), "data-status", (value) => {
-      state.homeFilters.status = value;
-      renderHome();
-    });
-    els.homeDomain.addEventListener("change", () => {
-      state.homeFilters.domain = els.homeDomain.value;
-      renderHome();
-    });
-    els.homeSearch.addEventListener("input", () => {
-      state.homeFilters.q = els.homeSearch.value;
-      renderHome();
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => setTab(btn.getAttribute("data-tab")));
     });
 
-    els.seriesPills.addEventListener("click", (event) => {
-      const btn = event.target.closest("[data-series]");
-      if (!btn) return;
-      els.seriesPills.querySelectorAll("[data-series]").forEach((el) => el.classList.toggle("is-active", el === btn));
-      state.horribleFilters.series = btn.getAttribute("data-series");
-      renderHorrible();
-    });
-    document.querySelectorAll("[data-vn]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-vn]").forEach((el) => el.classList.toggle("is-active", el === btn));
-        state.horribleFilters.vn = btn.getAttribute("data-vn");
-        renderHorrible();
-      });
-    });
-    document.querySelectorAll("[data-kind]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-kind]").forEach((el) => el.classList.toggle("is-active", el === btn));
-        state.horribleFilters.kind = btn.getAttribute("data-kind");
-        renderHorrible();
-      });
-    });
-    document.querySelectorAll("[data-hstatus]").forEach((btn) => {
-      if (btn.closest("#panel-wishlist .filters")) {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#panel-wishlist .filters [data-hstatus]").forEach((el) => {
-            el.classList.toggle("is-active", el === btn);
-          });
-          state.horribleFilters.status = btn.getAttribute("data-hstatus");
-          renderHorrible();
-        });
-      }
+    els.planSearch.addEventListener("input", () => {
+      state.planFilters.q = els.planSearch.value;
+      renderPlan();
     });
     els.horribleSearch.addEventListener("input", () => {
       state.horribleFilters.q = els.horribleSearch.value;
       renderHorrible();
     });
 
-    els.homeList.addEventListener("click", (event) => {
+    els.homeScores.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-home-jump]");
+      if (!btn) return;
+      const jump = btn.getAttribute("data-home-jump");
+      if (jump === "plan") setTab("plan");
+      else if (jump === "horrible") setTab("horrible");
+      else if (jump === "read") document.getElementById("read-title").scrollIntoView({ behavior: "smooth", block: "start" });
+      else if (jump === "reading") {
+        if (!els.homeReadingBlock.hidden) els.homeReadingBlock.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+    els.homeQuarters.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-quarter-jump]");
+      if (!btn) return;
+      state.planFilters.quarter = btn.getAttribute("data-quarter-jump");
+      setTab("plan");
+      renderPlan();
+    });
+    els.homeReadList.addEventListener("click", (event) => {
+      const tabBtn = event.target.closest("[data-tab]");
+      if (tabBtn) setTab(tabBtn.getAttribute("data-tab"));
+    });
+    els.homeReadingList.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-mark-read]");
+      if (btn) setHomeStatus(btn.getAttribute("data-mark-read"), "done");
+    });
+
+    els.planScores.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-plan-status-filter]");
+      if (!btn) return;
+      const value = btn.getAttribute("data-plan-status-filter");
+      state.planFilters.status = state.planFilters.status === value ? "all" : value;
+      renderPlan();
+    });
+    els.planList.addEventListener("click", (event) => {
       const cover = event.target.closest("[data-open-cover]");
       if (cover) {
-        openCover(cover.getAttribute("data-open-cover"), cover.getAttribute("data-id"));
+        openCover("plan", cover.getAttribute("data-id"));
         return;
       }
-      const statusBtn = event.target.closest("[data-home-status]");
-      if (statusBtn) {
-        setHomeStatus(statusBtn.getAttribute("data-home-status"), statusBtn.getAttribute("data-status"));
+      const done = event.target.closest("[data-plan-done]");
+      if (done) {
+        const id = done.getAttribute("data-plan-done");
+        const rec = homeRecord(id);
+        setHomeStatus(id, homeCompleted(rec.status) ? "unread" : "done");
         return;
       }
       const noteToggle = event.target.closest("[data-note-toggle]");
       if (noteToggle) {
         const id = noteToggle.getAttribute("data-note-toggle");
-        const box = els.homeList.querySelector(`[data-note-box="${id}"]`);
+        const box = els.planList.querySelector(`[data-note-box="${id}"]`);
         box.classList.toggle("is-open");
         const input = box.querySelector("input");
         if (box.classList.contains("is-open")) input.focus();
       }
     });
-    els.homeList.addEventListener("change", (event) => {
-      const check = event.target.closest("[data-home-done]");
-      if (!check) return;
-      setHomeStatus(check.getAttribute("data-home-done"), check.checked ? "done" : "unread");
-    });
-    els.homeList.addEventListener("input", (event) => {
-      const note = event.target.closest("[data-home-note]");
-      if (!note) return;
-      setHomeNote(note.getAttribute("data-home-note"), note.value);
+    els.planList.addEventListener("input", (event) => {
+      const note = event.target.closest("[data-plan-note]");
+      if (note) setHomeNote(note.getAttribute("data-plan-note"), note.value);
     });
 
+    els.horribleScores.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-horrible-tile]");
+      if (!btn) return;
+      const tile = btn.getAttribute("data-horrible-tile");
+      if (tile === "vn") {
+        state.horribleFilters.vn = state.horribleFilters.vn === "vn" ? "all" : "vn";
+      } else {
+        state.horribleFilters.status = state.horribleFilters.status === tile ? "all" : tile;
+      }
+      renderHorrible();
+    });
     els.horribleList.addEventListener("click", (event) => {
       const cover = event.target.closest("[data-open-cover]");
-      if (cover) {
-        openCover("horrible", cover.getAttribute("data-id"));
-        return;
-      }
-      const statusBtn = event.target.closest("[data-horrible-status]");
-      if (statusBtn) {
-        setHorribleStatus(statusBtn.getAttribute("data-horrible-status"), statusBtn.getAttribute("data-hstatus"));
-      }
+      if (cover) openCover("horrible", cover.getAttribute("data-id"));
     });
 
+    els.addWishlistBtn.addEventListener("click", openWishlistModal);
     els.wishlistForm.addEventListener("submit", (event) => {
       event.preventDefault();
       const data = new FormData(els.wishlistForm);
@@ -674,39 +1116,21 @@
         category: String(data.get("category") || "").trim(),
         note: String(data.get("note") || "").trim(),
         status: "need",
+        completedAt: "",
       });
       saveStore();
       els.wishlistForm.reset();
-      renderCustomWishlist();
+      closeWishlistModal();
+      renderAll();
       toast("Đã thêm sách vào wishlist.");
     });
     els.customList.addEventListener("click", (event) => {
-      const statusBtn = event.target.closest("[data-custom-status]");
-      if (statusBtn) {
-        const id = statusBtn.getAttribute("data-custom-status");
-        const item = state.store.wishlist.find((w) => w.id === id);
-        if (!item) return;
-        item.status = statusBtn.getAttribute("data-hstatus");
-        saveStore();
-        renderCustomWishlist();
-        return;
-      }
       const removeBtn = event.target.closest("[data-custom-remove]");
-      if (removeBtn) {
-        const id = removeBtn.getAttribute("data-custom-remove");
-        state.store.wishlist = state.store.wishlist.filter((w) => w.id !== id);
-        saveStore();
-        renderCustomWishlist();
-      }
-    });
-    els.customList.addEventListener("change", (event) => {
-      const check = event.target.closest("[data-custom-done]");
-      if (!check) return;
-      const item = state.store.wishlist.find((w) => w.id === check.getAttribute("data-custom-done"));
-      if (!item) return;
-      item.status = check.checked ? "owned" : "need";
+      if (!removeBtn) return;
+      const id = removeBtn.getAttribute("data-custom-remove");
+      state.store.wishlist = state.store.wishlist.filter((w) => w.id !== id);
       saveStore();
-      renderCustomWishlist();
+      renderAll();
     });
 
     els.exportBtn.addEventListener("click", exportBackup);
@@ -715,16 +1139,59 @@
       if (file) importBackup(file);
       els.importFile.value = "";
     });
+    els.themeBtn.addEventListener("click", () => {
+      applyTheme(state.theme === "dark" ? "light" : "dark");
+    });
 
-    els.modal.addEventListener("click", (event) => {
+    els.coverModal.addEventListener("click", (event) => {
       if (event.target.closest("[data-close-modal]")) closeCover();
     });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !els.modal.hidden) closeCover();
+    els.wishlistModal.addEventListener("click", (event) => {
+      if (event.target.closest("[data-close-wishlist]")) closeWishlistModal();
     });
+
+    document.addEventListener("click", () => closeDropdown());
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (openDropdown) {
+          const dd = dropdowns[openDropdown];
+          closeDropdown();
+          if (dd) dd.root.querySelector(".dd-trigger").focus();
+          return;
+        }
+        if (!els.coverModal.hidden) closeCover();
+        if (!els.wishlistModal.hidden) closeWishlistModal();
+      }
+      if (!openDropdown) return;
+      const dd = dropdowns[openDropdown];
+      if (!dd) return;
+      const items = [...dd.root.querySelectorAll(".dd-item")];
+      const index = items.indexOf(document.activeElement);
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        items[Math.min(items.length - 1, index + 1)]?.focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        items[Math.max(0, index - 1)]?.focus();
+      } else if (event.key === "Enter" && document.activeElement.classList.contains("dd-item")) {
+        event.preventDefault();
+        chooseDropdown(openDropdown, document.activeElement.getAttribute("data-value"));
+      }
+    });
+    window.addEventListener("resize", () => {
+      if (openDropdown && dropdowns[openDropdown]) positionMenu(dropdowns[openDropdown].root);
+    });
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (openDropdown && dropdowns[openDropdown]) positionMenu(dropdowns[openDropdown].root);
+      },
+      true
+    );
   }
 
   async function init() {
+    applyTheme(loadTheme());
     try {
       const [plan, horrible] = await Promise.all([
         fetch("data/books-2027-plan.json").then((r) => {
@@ -739,14 +1206,13 @@
       state.plan = plan;
       state.horrible = horrible;
       state.store = loadStore();
-      fillDomainOptions();
-      fillSeriesPills();
+      fillStaticDropdowns();
       bindEvents();
-      renderHome();
-      renderHorrible();
+      setTab("home");
+      renderAll();
     } catch (err) {
       console.error(err);
-      els.homeList.innerHTML = `<div class="empty">Không tải được dữ liệu. Anh mở trang qua máy chủ tĩnh hoặc GitHub Pages giúp mình nhé.</div>`;
+      els.homeReadList.innerHTML = `<div class="empty">Không tải được dữ liệu. Anh mở trang qua máy chủ tĩnh hoặc GitHub Pages giúp mình nhé.</div>`;
     }
   }
 

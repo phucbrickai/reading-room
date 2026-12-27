@@ -1,170 +1,132 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f3eadb">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <title>Lộ trình đọc 2027 · Phòng đọc của anh</title>
+  <title>Phòng đọc 2027</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,560;9..144,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Bỏ qua đến nội dung</a>
 
-  <header class="site-header">
-    <div class="wrap header-inner">
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <p class="eyebrow">Phòng đọc của anh · 2027</p>
-        <h1>Lộ trình đọc &amp; checklist</h1>
-        <p class="lede">45 cuốn trên kệ nhà, cộng danh mục Horrible Books cần săn. Mọi dấu tick được lưu ngay trên máy anh.</p>
+        <p class="brand-title">Phòng đọc 2027</p>
       </div>
-      <div class="header-actions">
-        <button type="button" class="btn btn-ghost" id="btn-export">Xuất dữ liệu (Backup JSON)</button>
-        <label class="btn btn-ghost file-btn">
-          Nhập dữ liệu (Restore JSON)
+
+      <nav class="side-nav" aria-label="Khu vực chính">
+        <button type="button" class="nav-item is-active" data-tab="home" aria-current="page">Home</button>
+        <button type="button" class="nav-item" data-tab="plan">Reading plan</button>
+        <button type="button" class="nav-item" data-tab="horrible">Horrible Science</button>
+      </nav>
+
+      <div class="side-footer">
+        <button type="button" class="btn btn-outline" id="btn-export">Xuất JSON</button>
+        <label class="btn btn-outline file-btn">
+          Nhập JSON
           <input type="file" id="import-file" accept="application/json,.json" hidden>
         </label>
+        <button type="button" class="btn btn-outline" id="btn-theme" aria-pressed="false">Sáng / Tối</button>
       </div>
-    </div>
-  </header>
+    </aside>
 
-  <nav class="tabs wrap" role="tablist" aria-label="Hai khu vực chính">
-    <button type="button" class="tab is-active" role="tab" id="tab-roadmap" aria-controls="panel-roadmap" aria-selected="true">Lộ trình đọc 2027 <span>45 cuốn ở nhà</span></button>
-    <button type="button" class="tab" role="tab" id="tab-wishlist" aria-controls="panel-wishlist" aria-selected="false">Các cuốn sách cần mua <span>Horrible Books &amp; Wishlist</span></button>
-  </nav>
+    <main id="main" class="main">
+      <section id="panel-home" class="panel" data-panel="home">
+        <header class="page-head">
+          <h1>Home</h1>
+        </header>
 
-  <main id="main" class="wrap">
-    <section id="panel-roadmap" class="panel" role="tabpanel" aria-labelledby="tab-roadmap">
-      <div class="stats-card" id="home-stats" aria-live="polite"></div>
+        <div class="score-row" id="home-scores"></div>
+        <div class="quarter-strip" id="home-quarters"></div>
 
-      <div class="filters" id="home-filters">
-        <div class="filter-row" data-filter-group="quarter">
-          <span class="filter-label">Quý</span>
-          <div class="pills" role="group" aria-label="Lọc theo quý">
-            <button type="button" class="pill is-active" data-quarter="all">Tất cả</button>
-            <button type="button" class="pill" data-quarter="Q1">Quý 1</button>
-            <button type="button" class="pill" data-quarter="Q2">Quý 2</button>
-            <button type="button" class="pill" data-quarter="Q3">Quý 3</button>
-            <button type="button" class="pill" data-quarter="Q4">Quý 4</button>
-            <button type="button" class="pill" data-quarter="REF">Kệ tra cứu &amp; Đọc chậm</button>
-          </div>
-        </div>
-        <div class="filter-row" data-filter-group="format">
-          <span class="filter-label">Định dạng</span>
-          <div class="pills" role="group" aria-label="Lọc theo định dạng">
-            <button type="button" class="pill is-active" data-format="all">Tất cả</button>
-            <button type="button" class="pill" data-format="paperback">Sách giấy (31)</button>
-            <button type="button" class="pill" data-format="ebook">Ebook (14)</button>
-          </div>
-        </div>
-        <div class="filter-row" data-filter-group="status">
-          <span class="filter-label">Trạng thái</span>
-          <div class="pills" role="group" aria-label="Lọc theo trạng thái">
-            <button type="button" class="pill is-active" data-status="all">Tất cả</button>
-            <button type="button" class="pill" data-status="unread">Chưa đọc</button>
-            <button type="button" class="pill" data-status="reading">Đang đọc</button>
-            <button type="button" class="pill" data-status="done">Đã đọc</button>
-            <button type="button" class="pill" data-status="reread">Đọc lại</button>
-          </div>
-        </div>
-        <div class="filter-row filter-row-split">
-          <label class="field">
-            <span>Chủ đề</span>
-            <select id="home-domain">
-              <option value="all">Tất cả chủ đề</option>
-            </select>
-          </label>
-          <label class="field field-grow">
-            <span>Tìm sách</span>
-            <input type="search" id="home-search" placeholder="Tên sách, tác giả, chủ đề…" autocomplete="off">
-          </label>
-        </div>
-      </div>
+        <section class="block" aria-labelledby="read-title">
+          <h2 id="read-title">Các cuốn đã đọc trong năm 2027</h2>
+          <div id="home-read-list"></div>
+        </section>
 
-      <p class="result-count" id="home-count"></p>
-      <div id="home-list" class="book-groups"></div>
-    </section>
-
-    <section id="panel-wishlist" class="panel" role="tabpanel" aria-labelledby="tab-wishlist" hidden>
-      <div class="stats-card" id="horrible-stats" aria-live="polite"></div>
-
-      <div class="filters">
-        <div class="filter-row">
-          <span class="filter-label">Series</span>
-          <div class="pills" id="series-pills" role="group" aria-label="Lọc theo series"></div>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">Bản tiếng Việt</span>
-          <div class="pills" role="group" aria-label="Lọc theo bản tiếng Việt">
-            <button type="button" class="pill is-active" data-vn="all">Tất cả</button>
-            <button type="button" class="pill" data-vn="vn">Chỉ bản VN</button>
-            <button type="button" class="pill" data-vn="missing">Thiếu ở VN</button>
-          </div>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">Loại</span>
-          <div class="pills" role="group" aria-label="Lọc sách chính hoặc đặc biệt">
-            <button type="button" class="pill is-active" data-kind="all">Tất cả</button>
-            <button type="button" class="pill" data-kind="main">Sách chính</button>
-            <button type="button" class="pill" data-kind="special">Đặc biệt</button>
-          </div>
-        </div>
-        <div class="filter-row">
-          <span class="filter-label">Trạng thái</span>
-          <div class="pills" role="group" aria-label="Lọc theo trạng thái mua">
-            <button type="button" class="pill is-active" data-hstatus="all">Tất cả</button>
-            <button type="button" class="pill" data-hstatus="need">Cần mua</button>
-            <button type="button" class="pill" data-hstatus="owned">Đã có</button>
-            <button type="button" class="pill" data-hstatus="read">Đã đọc</button>
-          </div>
-        </div>
-        <div class="filter-row">
-          <label class="field field-grow">
-            <span>Tìm Horrible Books</span>
-            <input type="search" id="horrible-search" placeholder="Tên Anh, tên Việt, tác giả…" autocomplete="off">
-          </label>
-        </div>
-      </div>
-
-      <div id="series-summaries" class="series-summaries"></div>
-      <p class="result-count" id="horrible-count"></p>
-      <div id="horrible-list" class="horrible-groups"></div>
-
-      <section class="custom-wishlist" aria-labelledby="custom-title">
-        <div class="section-head">
-          <h2 id="custom-title">Sách khác anh muốn mua</h2>
-          <p>Ngoài Horrible Books, anh có thể ghi thêm bất kỳ cuốn nào vào wishlist riêng.</p>
-        </div>
-        <form id="wishlist-form" class="wishlist-form">
-          <label class="field">
-            <span>Tên sách</span>
-            <input name="title" required maxlength="180" placeholder="Ví dụ: The Design of Everyday Things">
-          </label>
-          <label class="field">
-            <span>Tác giả</span>
-            <input name="author" maxlength="120" placeholder="Không bắt buộc">
-          </label>
-          <label class="field">
-            <span>Nhóm</span>
-            <input name="category" maxlength="80" placeholder="Ví dụ: Thiết kế, Kinh tế…">
-          </label>
-          <label class="field field-grow">
-            <span>Ghi chú</span>
-            <input name="note" maxlength="240" placeholder="Vì sao anh muốn mua cuốn này">
-          </label>
-          <button type="submit" class="btn btn-primary">+ Thêm sách cần mua</button>
-        </form>
-        <div id="custom-list" class="custom-list"></div>
+        <section class="block" id="home-reading-block" aria-labelledby="reading-title" hidden>
+          <h2 id="reading-title">Đang đọc</h2>
+          <div id="home-reading-list" class="reading-strip"></div>
+        </section>
       </section>
-    </section>
-  </main>
 
-  <footer class="site-footer wrap">
-    <p>Dữ liệu nằm trong trình duyệt của anh với khóa <code>phuc_reading_hub_2027_v1</code>. Hãy xuất JSON khi đổi máy hoặc trình duyệt.</p>
-  </footer>
+      <section id="panel-plan" class="panel" data-panel="plan" hidden>
+        <header class="page-head">
+          <h1>Reading plan</h1>
+        </header>
+
+        <div class="toolbar" id="plan-toolbar">
+          <label class="search-field">
+            <span class="sr-only">Tìm tên sách, tác giả</span>
+            <input type="search" id="plan-search" placeholder="Tìm tên sách, tác giả..." autocomplete="off">
+          </label>
+          <div class="dd" data-dd="plan-quarter">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Quý · Tất cả</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Quý"></div>
+          </div>
+          <div class="dd" data-dd="plan-format">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Định dạng · Tất cả</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Định dạng"></div>
+          </div>
+          <div class="dd" data-dd="plan-status">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Trạng thái · Tất cả</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Trạng thái"></div>
+          </div>
+          <div class="dd" data-dd="plan-domain">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Chủ đề · Tất cả</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Chủ đề"></div>
+          </div>
+        </div>
+
+        <div class="score-row score-row-compact" id="plan-scores"></div>
+        <div id="plan-list" class="book-grid"></div>
+      </section>
+
+      <section id="panel-horrible" class="panel" data-panel="horrible" hidden>
+        <header class="page-head">
+          <h1>Horrible Science</h1>
+        </header>
+
+        <div class="toolbar" id="horrible-toolbar">
+          <label class="search-field">
+            <span class="sr-only">Tìm tên Việt, tên Anh, tác giả</span>
+            <input type="search" id="horrible-search" placeholder="Tìm tên Việt, tên Anh, tác giả..." autocomplete="off">
+          </label>
+          <div class="dd" data-dd="horrible-series">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Bộ sách · Tất cả 6 bộ</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Bộ sách"></div>
+          </div>
+          <div class="dd" data-dd="horrible-vn">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Bản dịch VN · Tất cả</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Bản dịch VN"></div>
+          </div>
+          <div class="dd" data-dd="horrible-kind">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Loại · Tất cả</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Loại"></div>
+          </div>
+          <div class="dd" data-dd="horrible-status">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Trạng thái · Tất cả</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Trạng thái"></div>
+          </div>
+          <button type="button" class="btn btn-outline" id="btn-add-wishlist">+ Thêm sách cần mua</button>
+        </div>
+
+        <div class="score-row score-row-compact" id="horrible-scores"></div>
+        <div id="horrible-list" class="horrible-grid"></div>
+
+        <section class="block" id="custom-block" aria-labelledby="custom-title">
+          <h2 id="custom-title">Sách khác anh muốn mua</h2>
+          <div id="custom-list" class="custom-list"></div>
+        </section>
+      </section>
+    </main>
+  </div>
 
   <div class="modal" id="cover-modal" hidden>
     <div class="modal-backdrop" data-close-modal></div>
@@ -176,8 +138,34 @@
     </div>
   </div>
 
-  <div class="toast" id="toast" hidden role="status"></div>
+  <div class="modal" id="wishlist-modal" hidden>
+    <div class="modal-backdrop" data-close-wishlist></div>
+    <div class="modal-card modal-form" role="dialog" aria-modal="true" aria-labelledby="wishlist-title">
+      <button type="button" class="modal-close" data-close-wishlist aria-label="Đóng">×</button>
+      <h2 id="wishlist-title">Thêm sách cần mua</h2>
+      <form id="wishlist-form" class="wishlist-form">
+        <label class="field">
+          <span>Tên sách</span>
+          <input name="title" required maxlength="180">
+        </label>
+        <label class="field">
+          <span>Tác giả</span>
+          <input name="author" maxlength="120">
+        </label>
+        <label class="field">
+          <span>Nhóm</span>
+          <input name="category" maxlength="80">
+        </label>
+        <label class="field">
+          <span>Ghi chú</span>
+          <input name="note" maxlength="240">
+        </label>
+        <button type="submit" class="btn btn-primary">Thêm vào wishlist</button>
+      </form>
+    </div>
+  </div>
 
+  <div class="toast" id="toast" hidden role="status"></div>
   <script src="app.js"></script>
 </body>
 </html>
