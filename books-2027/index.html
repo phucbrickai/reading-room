@@ -23,6 +23,7 @@
       <nav class="side-nav" aria-label="Khu vực chính">
         <button type="button" class="nav-item is-active" data-tab="home" aria-current="page">Home</button>
         <button type="button" class="nav-item" data-tab="plan">Reading plan</button>
+        <button type="button" class="nav-item" data-tab="shelf">Học &amp; Đọc chậm</button>
         <button type="button" class="nav-item" data-tab="horrible">Horrible Science</button>
       </nav>
 
@@ -82,10 +83,31 @@
             <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Chủ đề · Tất cả</button>
             <div class="dd-menu" hidden role="listbox" aria-label="Chủ đề"></div>
           </div>
+          <button type="button" class="plan-expand-toggle" id="btn-plan-expand">Mở hết / Thu gọn</button>
         </div>
 
         <div class="score-row score-row-compact" id="plan-scores"></div>
         <div id="plan-list" class="plan-groups"></div>
+      </section>
+
+      <section id="panel-shelf" class="panel" data-panel="shelf" hidden>
+        <header class="page-head">
+          <h1>Học &amp; Đọc chậm</h1>
+        </header>
+
+        <div class="toolbar" id="shelf-toolbar">
+          <label class="search-field">
+            <span class="sr-only">Tìm tên sách, tác giả</span>
+            <input type="search" id="shelf-search" placeholder="Tìm tên sách, tác giả..." autocomplete="off">
+          </label>
+          <div class="dd" data-dd="shelf-status">
+            <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Trạng thái · Tất cả</button>
+            <div class="dd-menu" hidden role="listbox" aria-label="Trạng thái"></div>
+          </div>
+          <button type="button" class="plan-expand-toggle" id="btn-shelf-expand">Mở hết / Thu gọn</button>
+        </div>
+
+        <div id="shelf-list" class="plan-groups"></div>
       </section>
 
       <section id="panel-horrible" class="panel" data-panel="horrible" hidden>

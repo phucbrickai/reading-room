@@ -353,30 +353,60 @@ button.score-card { width: 100%; }
 }
 .done-date { color: var(--up); font-weight: 500; }
 
+.plan-expand-toggle {
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font-weight: 500;
+  font-size: 0.82rem;
+  padding: 0 4px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.plan-expand-toggle:hover { color: var(--fg); }
+
 .plan-groups {
   display: grid;
-  gap: 22px;
-}
-.plan-group-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
   gap: 12px;
-  padding-bottom: 8px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid var(--line);
 }
-.plan-group-head h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
+.plan-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
 }
-.plan-group-mode {
-  margin: 2px 0 0;
-  color: var(--mute);
-  font-size: 0.8rem;
+.plan-group-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: var(--bg);
+  padding: 12px 14px;
+  text-align: left;
+}
+.plan-group-toggle:hover { background: var(--acc); }
+.plan-chevron {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-right: 1.5px solid var(--mute);
+  border-bottom: 1.5px solid var(--mute);
+  transform: rotate(-45deg);
+  transition: transform 0.18s ease;
+  margin-top: -2px;
+}
+.plan-group.is-open .plan-chevron {
+  transform: rotate(45deg);
+  margin-top: -4px;
+}
+.plan-group-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.95rem;
   font-weight: 500;
 }
+.plan-group-title strong { font-weight: 600; }
 .plan-group-count {
   margin: 0;
   color: var(--mute);
@@ -384,6 +414,68 @@ button.score-card { width: 100%; }
   font-weight: 500;
   white-space: nowrap;
 }
+.plan-group-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.2s ease;
+}
+.plan-group.is-open .plan-group-body { grid-template-rows: 1fr; }
+.plan-group-body > .plan-rows { overflow: hidden; }
+.plan-row {
+  border-top: 1px solid var(--line);
+  padding: 12px 14px;
+}
+.plan-row-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.plan-step {
+  width: 28px;
+  flex: 0 0 28px;
+  color: var(--mute);
+  font-weight: 600;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.plan-cover,
+.plan-row .cover-btn {
+  width: 44px;
+  height: 64px;
+  flex: 0 0 44px;
+  border-radius: 4px;
+}
+.plan-row-copy {
+  flex: 1;
+  min-width: 0;
+}
+.plan-row-copy h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.plan-inline-tag {
+  margin-left: 6px;
+  color: var(--mute);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.plan-row-meta {
+  margin: 3px 0 0;
+  color: var(--mute);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.plan-row .note-box { margin-top: 8px; }
+.plan-row .note-toggle { min-height: 36px; }
 
 .book-grid, .horrible-grid {
   display: grid;
@@ -590,7 +682,7 @@ button.score-card { width: 100%; }
   }
   .side-nav {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
   .nav-item, .btn, .search-field input, .field input, .note-input, .dd-item {
@@ -616,4 +708,24 @@ button.score-card { width: 100%; }
   .search-field input { min-width: 180px; }
   .toolbar .dd, .toolbar .btn { flex: 1 1 calc(50% - 8px); }
   .dd-trigger { width: 100%; }
+  .plan-expand-toggle { min-height: var(--tap); }
+  .plan-group-toggle { align-items: flex-start; }
+  .plan-group-count { padding-top: 2px; }
+  .plan-row-main {
+    display: grid;
+    grid-template-columns: 28px 44px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 12px;
+  }
+  .plan-row-copy { min-width: 0; }
+  .plan-row-controls {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding-left: 40px;
+    flex-wrap: wrap;
+  }
+  .plan-row-controls .btn,
+  .plan-row-controls .dd,
+  .plan-row .note-toggle { min-height: var(--tap); }
+  .plan-row-meta { white-space: normal; }
 }
