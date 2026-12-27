@@ -197,6 +197,12 @@ html[data-theme="dark"] .btn-primary { color: #0a0a0a; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.dd-trigger.is-reading {
+  border-color: var(--pri);
+  color: var(--pri);
+  background: var(--pri-soft);
+}
+.dd-trigger.is-reading::after { border-top-color: var(--pri); }
 .dd-trigger::after {
   content: "";
   width: 0;
@@ -280,6 +286,7 @@ button.score-card { width: 100%; }
 }
 .score-row-compact .score-card { padding: 10px 12px; }
 .score-row-compact .score-num { font-size: 1.35rem; }
+.score-row-horrible { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
 .quarter-strip {
   display: grid;
@@ -353,18 +360,6 @@ button.score-card { width: 100%; }
 }
 .done-date { color: var(--up); font-weight: 500; }
 
-.plan-expand-toggle {
-  border: 0;
-  background: none;
-  color: var(--mute);
-  font-weight: 500;
-  font-size: 0.82rem;
-  padding: 0 4px;
-  min-height: 36px;
-  white-space: nowrap;
-}
-.plan-expand-toggle:hover { color: var(--fg); }
-
 .plan-groups {
   display: grid;
   gap: 12px;
@@ -420,7 +415,11 @@ button.score-card { width: 100%; }
   transition: grid-template-rows 0.2s ease;
 }
 .plan-group.is-open .plan-group-body { grid-template-rows: 1fr; }
-.plan-group-body > .plan-rows { overflow: hidden; }
+.plan-group-body > .plan-rows {
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
 .plan-row {
   border-top: 1px solid var(--line);
   padding: 12px 14px;
@@ -694,7 +693,7 @@ button.score-card { width: 100%; }
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .main { padding: 14px 12px 32px; }
-  .score-row, .quarter-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .score-row, .score-row-horrible, .quarter-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .book-grid, .horrible-grid { grid-template-columns: 1fr; }
   .read-item, .reading-item {
     grid-template-columns: 48px minmax(0, 1fr);
@@ -708,7 +707,6 @@ button.score-card { width: 100%; }
   .search-field input { min-width: 180px; }
   .toolbar .dd, .toolbar .btn { flex: 1 1 calc(50% - 8px); }
   .dd-trigger { width: 100%; }
-  .plan-expand-toggle { min-height: var(--tap); }
   .plan-group-toggle { align-items: flex-start; }
   .plan-group-count { padding-top: 2px; }
   .plan-row-main {

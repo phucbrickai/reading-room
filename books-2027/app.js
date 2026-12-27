@@ -10,6 +10,7 @@
   const HORRIBLE_STATUSES = [
     { id: "need", label: "Cần mua" },
     { id: "owned", label: "Đã có" },
+    { id: "reading", label: "Đang đọc" },
     { id: "read", label: "Đã đọc" },
   ];
   const QUARTER_LABEL = {
@@ -61,10 +62,8 @@
     planScores: document.getElementById("plan-scores"),
     planList: document.getElementById("plan-list"),
     planSearch: document.getElementById("plan-search"),
-    planExpandBtn: document.getElementById("btn-plan-expand"),
     shelfList: document.getElementById("shelf-list"),
     shelfSearch: document.getElementById("shelf-search"),
-    shelfExpandBtn: document.getElementById("btn-shelf-expand"),
     horribleScores: document.getElementById("horrible-scores"),
     horribleList: document.getElementById("horrible-list"),
     horribleSearch: document.getElementById("horrible-search"),
@@ -248,6 +247,14 @@
     return horribleRecord(book).status;
   }
 
+  function horribleOwnedStatus(status) {
+    return status === "owned" || status === "reading" || status === "read";
+  }
+
+  function statusTriggerClass(status) {
+    return status === "reading" ? " is-reading" : "";
+  }
+
   function homeCompleted(status) {
     return status === "done" || status === "reread";
   }
@@ -376,9 +383,41 @@
   }
 
   function collectedReadingBooks() {
-    return state.plan.books
-      .filter((book) => homeRecord(book.id).status === "reading")
-      .map((book) => ({ book, rec: homeRecord(book.id) }));
+    const items = [];
+    state.plan.books.forEach((book) => {
+      if (homeRecord(book.id).status !== "reading") return;
+      items.push({
+        source: isShelfBook(book) ? "shelf" : "plan",
+        id: book.id,
+        title: book.title,
+        subtitle: book.author,
+        book,
+      });
+    });
+    state.horrible.books.forEach((book) => {
+      if (horribleStatus(book) !== "reading") return;
+      const title = hasVn(book) ? book.titleVn : book.titleEn;
+      items.push({
+        source: "horrible",
+        id: book.id,
+        title,
+        subtitle: [hasVn(book) && book.titleEn !== title ? book.titleEn : "", book.author]
+          .filter(Boolean)
+          .join(" · "),
+        book,
+      });
+    });
+    state.store.wishlist.forEach((item) => {
+      if (item.status !== "reading") return;
+      items.push({
+        source: "horrible",
+        id: item.id,
+        title: item.title,
+        subtitle: item.author || "Wishlist",
+        custom: item,
+      });
+    });
+    return items;
   }
 
   function homeCounts() {
@@ -394,15 +433,18 @@
     });
     let horribleOwned = 0;
     let horribleRead = 0;
+    let horribleReading = 0;
     state.horrible.books.forEach((book) => {
       const status = horribleStatus(book);
-      if (status === "owned" || status === "read") horribleOwned += 1;
+      if (horribleOwnedStatus(status)) horribleOwned += 1;
       if (status === "read") horribleRead += 1;
+      if (status === "reading") horribleReading += 1;
     });
     const customRead = state.store.wishlist.filter((w) => w.status === "read").length;
+    const customReading = state.store.wishlist.filter((w) => w.status === "reading").length;
     return {
       readTotal: planDone + horribleRead + customRead,
-      reading: planReading,
+      reading: planReading + horribleReading + customReading,
       planDone,
       planTotal,
       horribleOwned,
@@ -490,15 +532,30 @@
     const reading = collectedReadingBooks();
     els.homeReadingBlock.hidden = reading.length === 0;
     els.homeReadingList.innerHTML = reading
-      .map(({ book }) => {
+      .map((item) => {
+        const cover =
+          item.source === "plan" || item.source === "shelf"
+            ? `<div class="thumb thumb-home"><img src="covers/${item.book.id}.jpg" alt="" width="48" height="70"></div>`
+            : item.book
+              ? item.book.cover
+                ? `<div class="thumb thumb-horrible"><span class="sprite-cover" style="${spriteStyle(item.book.cover)}"></span></div>`
+                : `<div class="thumb cover-fallback">HS</div>`
+              : `<div class="thumb cover-fallback">WL</div>`;
+        const source = item.source === "horrible" ? `<span class="source-tag">Horrible</span>` : "";
+        const markAttr = item.custom
+          ? `data-mark-custom-read="${escapeHtml(item.id)}"`
+          : item.source === "horrible"
+            ? `data-mark-horrible-read="${escapeHtml(item.id)}"`
+            : `data-mark-read="${escapeHtml(item.id)}"`;
         return `
           <article class="reading-item">
-            <div class="thumb thumb-home"><img src="covers/${book.id}.jpg" alt="" width="48" height="70"></div>
+            ${cover}
             <div>
-              <h3>${escapeHtml(book.title)}</h3>
-              <p class="meta">${escapeHtml(book.author)}</p>
+              <h3>${escapeHtml(item.title)}</h3>
+              <p class="meta">${escapeHtml(item.subtitle)}</p>
+              ${source}
             </div>
-            <button type="button" class="btn btn-outline" data-mark-read="${book.id}">Đánh dấu đã đọc</button>
+            <button type="button" class="btn btn-outline" ${markAttr}>Đánh dấu đã đọc</button>
           </article>
         `;
       })
@@ -590,7 +647,7 @@
           <div class="plan-row-controls">
             <button type="button" class="btn btn-outline" data-plan-done="${book.id}" aria-pressed="${donePressed}">Đã đọc</button>
             <div class="dd" data-dd="plan-card-${book.id}" data-card-status="${book.id}">
-              <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">${HOME_STATUSES.find((s) => s.id === rec.status).label}</button>
+              <button type="button" class="btn btn-outline dd-trigger${statusTriggerClass(rec.status)}" aria-haspopup="listbox" aria-expanded="false">${HOME_STATUSES.find((s) => s.id === rec.status).label}</button>
               <div class="dd-menu" hidden role="listbox"></div>
             </div>
             <button type="button" class="note-toggle" data-note-toggle="${book.id}">Ghi chú</button>
@@ -660,10 +717,6 @@
         });
       });
     }
-    if (els.planExpandBtn) {
-      const allOpen = visibleGroups.length > 0 && visibleGroups.every((id) => state.planExpanded.has(id));
-      els.planExpandBtn.dataset.allOpen = allOpen ? "true" : "false";
-    }
     syncDropdown("plan-quarter", state.planFilters.quarter);
     syncDropdown("plan-format", state.planFilters.format);
     syncDropdown("plan-status", state.planFilters.status);
@@ -716,10 +769,6 @@
         });
       });
     }
-    if (els.shelfExpandBtn) {
-      const allOpen = visibleGroups.length > 0 && visibleGroups.every((id) => state.shelfExpanded.has(id));
-      els.shelfExpandBtn.dataset.allOpen = allOpen ? "true" : "false";
-    }
     syncDropdown("shelf-status", state.shelfFilters.status);
   }
 
@@ -728,7 +777,8 @@
     return {
       vn: books.filter(hasVn).length,
       need: books.filter((b) => horribleStatus(b) === "need").length,
-      owned: books.filter((b) => horribleStatus(b) === "owned" || horribleStatus(b) === "read").length,
+      owned: books.filter((b) => horribleOwnedStatus(horribleStatus(b))).length,
+      reading: books.filter((b) => horribleStatus(b) === "reading").length,
       read: books.filter((b) => horribleStatus(b) === "read").length,
     };
   }
@@ -775,7 +825,7 @@
           <p class="meta">${escapeHtml(book.author)}${book.year ? ` · ${book.year}` : ""}</p>
           <div class="controls">
             <div class="dd" data-dd="horrible-card-${book.id}">
-              <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">${HORRIBLE_STATUSES.find((s) => s.id === status).label}</button>
+              <button type="button" class="btn btn-outline dd-trigger${statusTriggerClass(status)}" aria-haspopup="listbox" aria-expanded="false">${HORRIBLE_STATUSES.find((s) => s.id === status).label}</button>
               <div class="dd-menu" hidden role="listbox"></div>
             </div>
           </div>
@@ -790,13 +840,14 @@
       { id: "vn", label: "Có bản dịch VN", value: counts.vn, filter: "vn" },
       { id: "need", label: "Cần mua", value: counts.need, filter: "need" },
       { id: "owned", label: "Đã có", value: counts.owned, filter: "owned" },
+      { id: "reading", label: "Đang đọc", value: counts.reading, filter: "reading" },
       { id: "read", label: "Đã đọc", value: counts.read, filter: "read" },
     ];
     els.horribleScores.innerHTML = tiles
       .map((tile) => {
         const pressed =
           tile.id === "vn" ? state.horribleFilters.vn === "vn" : state.horribleFilters.status === tile.filter;
-        const numClass = tile.id === "read" ? "up" : tile.id === "vn" ? "pri" : "";
+        const numClass = tile.id === "read" ? "up" : tile.id === "vn" || tile.id === "reading" ? "pri" : "";
         return `
           <button type="button" class="score-card" data-horrible-tile="${tile.id}" aria-pressed="${pressed}">
             <p class="score-num ${numClass}">${tile.value}</p>
@@ -848,7 +899,7 @@
               ${item.note ? `<p class="why">${escapeHtml(item.note)}</p>` : ""}
               <div class="controls">
                 <div class="dd" data-dd="custom-card-${escapeHtml(item.id)}">
-                  <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">${HORRIBLE_STATUSES.find((s) => s.id === item.status).label}</button>
+                  <button type="button" class="btn btn-outline dd-trigger${statusTriggerClass(item.status)}" aria-haspopup="listbox" aria-expanded="false">${HORRIBLE_STATUSES.find((s) => s.id === item.status).label}</button>
                   <div class="dd-menu" hidden role="listbox"></div>
                 </div>
                 <button type="button" class="btn btn-outline" data-custom-remove="${escapeHtml(item.id)}">Xóa</button>
@@ -1049,6 +1100,7 @@
     const selected = dd.options.find((opt) => opt.value === value) || dd.options[0];
     const trigger = dd.root.querySelector(".dd-trigger");
     trigger.textContent = dd.labelPrefix ? `${dd.labelPrefix} · ${selected.label}` : selected.label;
+    trigger.classList.toggle("is-reading", value === "reading");
     renderDropdownMenu(id);
   }
 
@@ -1177,26 +1229,8 @@
       state.planFilters.q = els.planSearch.value;
       renderPlan();
     });
-    els.planExpandBtn.addEventListener("click", () => {
-      const groups = [...els.planList.querySelectorAll("[data-quarter]")].map((el) => el.getAttribute("data-quarter"));
-      const allOpen = groups.length > 0 && groups.every((id) => state.planExpanded.has(id));
-      groups.forEach((id) => {
-        if (allOpen) state.planExpanded.delete(id);
-        else state.planExpanded.add(id);
-      });
-      renderPlan();
-    });
     els.shelfSearch.addEventListener("input", () => {
       state.shelfFilters.q = els.shelfSearch.value;
-      renderShelf();
-    });
-    els.shelfExpandBtn.addEventListener("click", () => {
-      const groups = [...els.shelfList.querySelectorAll("[data-quarter]")].map((el) => el.getAttribute("data-quarter"));
-      const allOpen = groups.length > 0 && groups.every((id) => state.shelfExpanded.has(id));
-      groups.forEach((id) => {
-        if (allOpen) state.shelfExpanded.delete(id);
-        else state.shelfExpanded.add(id);
-      });
       renderShelf();
     });
     els.horribleSearch.addEventListener("input", () => {
@@ -1235,8 +1269,18 @@
       if (tabBtn) setTab(tabBtn.getAttribute("data-tab"));
     });
     els.homeReadingList.addEventListener("click", (event) => {
-      const btn = event.target.closest("[data-mark-read]");
-      if (btn) setHomeStatus(btn.getAttribute("data-mark-read"), "done");
+      const planBtn = event.target.closest("[data-mark-read]");
+      if (planBtn) {
+        setHomeStatus(planBtn.getAttribute("data-mark-read"), "done");
+        return;
+      }
+      const horribleBtn = event.target.closest("[data-mark-horrible-read]");
+      if (horribleBtn) {
+        setHorribleStatus(horribleBtn.getAttribute("data-mark-horrible-read"), "read");
+        return;
+      }
+      const customBtn = event.target.closest("[data-mark-custom-read]");
+      if (customBtn) setCustomStatus(customBtn.getAttribute("data-mark-custom-read"), "read");
     });
 
     els.planScores.addEventListener("click", (event) => {
