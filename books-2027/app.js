@@ -17,7 +17,17 @@
     Q2: "Q2",
     Q3: "Q3",
     Q4: "Q4",
-    REF: "Tra cứu",
+    STUDY: "Học 1 chương/ngày",
+    SLOW: "Đọc chậm",
+  };
+  const PLAN_GROUP_ORDER = ["Q1", "Q2", "Q3", "Q4", "STUDY", "SLOW"];
+  const PLAN_GROUP_TITLE = {
+    Q1: "Quý 1 — Nền tảng Nhịp độ & Tư duy Founder",
+    Q2: "Quý 2 — Bản chất con người, Quyền lực & Minh triết",
+    Q3: "Quý 3 — Lịch sử Văn minh & Hệ thống Vĩ mô",
+    Q4: "Quý 4 — Chiến lược Dài hạn, Tài chính & Tương lai",
+    STUDY: "Học & Tra cứu · Mỗi ngày 1 chương",
+    SLOW: "Đọc chậm từng phần · Vài trang/ngày",
   };
 
   const state = {
@@ -516,6 +526,7 @@
         ${planCoverThumb(book)}
         <div class="card-body">
           <div class="badges">
+            <span class="badge badge-order">#${book.order}</span>
             <span class="badge">${QUARTER_LABEL[book.quarter]}</span>
             <span class="badge">${formatLabel}</span>
             <span class="badge">${escapeHtml(book.weight)}</span>
@@ -558,7 +569,26 @@
     if (!books.length) {
       els.planList.innerHTML = `<div class="empty">Không có cuốn nào khớp bộ lọc hiện tại.</div>`;
     } else {
-      els.planList.innerHTML = books.map(planCard).join("");
+      els.planList.innerHTML = PLAN_GROUP_ORDER.map((quarterId) => {
+        const items = books
+          .filter((book) => book.quarter === quarterId)
+          .sort((a, b) => a.order - b.order);
+        if (!items.length) return "";
+        const done = items.filter((book) => homeCompleted(homeRecord(book.id).status)).length;
+        const mode = items[0].readingMode || "";
+        return `
+          <section class="plan-group" data-quarter="${quarterId}">
+            <header class="plan-group-head">
+              <div>
+                <h2>${escapeHtml(PLAN_GROUP_TITLE[quarterId])}</h2>
+                ${mode ? `<p class="plan-group-mode">${escapeHtml(mode)}</p>` : ""}
+              </div>
+              <p class="plan-group-count">${done} / ${items.length} đã đọc</p>
+            </header>
+            <div class="book-grid">${items.map(planCard).join("")}</div>
+          </section>
+        `;
+      }).join("");
       books.forEach((book) => {
         const rec = homeRecord(book.id);
         mountDropdown(`plan-card-${book.id}`, {
@@ -745,7 +775,7 @@
 
   function fillStaticDropdowns() {
     mountDropdown("plan-quarter", {
-      labelPrefix: "Quý",
+      labelPrefix: "Nhóm",
       value: "all",
       options: [
         { value: "all", label: "Tất cả" },
@@ -753,7 +783,8 @@
         { value: "Q2", label: "Q2" },
         { value: "Q3", label: "Q3" },
         { value: "Q4", label: "Q4" },
-        { value: "REF", label: "Kệ tra cứu" },
+        { value: "STUDY", label: "Học 1 chương/ngày" },
+        { value: "SLOW", label: "Đọc chậm" },
       ],
       onChange: (value) => {
         state.planFilters.quarter = value;
