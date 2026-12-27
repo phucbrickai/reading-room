@@ -19,6 +19,14 @@
     Q4: "Q4",
     REF: "Tra cứu",
   };
+  const PLAN_GROUP_ORDER = ["Q1", "Q2", "Q3", "Q4", "REF"];
+  const PLAN_GROUP_TITLE = {
+    Q1: "Quý 1",
+    Q2: "Quý 2",
+    Q3: "Quý 3",
+    Q4: "Quý 4",
+    REF: "Kệ tra cứu & Đọc chậm",
+  };
 
   const state = {
     plan: null,
@@ -558,7 +566,20 @@
     if (!books.length) {
       els.planList.innerHTML = `<div class="empty">Không có cuốn nào khớp bộ lọc hiện tại.</div>`;
     } else {
-      els.planList.innerHTML = books.map(planCard).join("");
+      els.planList.innerHTML = PLAN_GROUP_ORDER.map((quarterId) => {
+        const items = books.filter((book) => book.quarter === quarterId);
+        if (!items.length) return "";
+        const done = items.filter((book) => homeCompleted(homeRecord(book.id).status)).length;
+        return `
+          <section class="plan-group" data-quarter="${quarterId}">
+            <header class="plan-group-head">
+              <h2>${escapeHtml(PLAN_GROUP_TITLE[quarterId])}</h2>
+              <p class="plan-group-count">${done} / ${items.length} đã đọc</p>
+            </header>
+            <div class="book-grid">${items.map(planCard).join("")}</div>
+          </section>
+        `;
+      }).join("");
       books.forEach((book) => {
         const rec = homeRecord(book.id);
         mountDropdown(`plan-card-${book.id}`, {

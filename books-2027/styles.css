@@ -157,14 +157,19 @@ html[data-theme="dark"] .btn-primary { color: #0a0a0a; }
 
 .toolbar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin-bottom: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 .search-field {
-  flex: 1 1 256px;
-  min-width: 252px;
+  flex: 1 1 200px;
+  min-width: 180px;
+}
+.search-field input {
+  min-width: 180px;
 }
 .search-field input,
 .field input,
@@ -347,6 +352,32 @@ button.score-card { width: 100%; }
   font-weight: 500;
 }
 .done-date { color: var(--up); font-weight: 500; }
+
+.plan-groups {
+  display: grid;
+  gap: 22px;
+}
+.plan-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.plan-group-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.plan-group-count {
+  margin: 0;
+  color: var(--mute);
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
 
 .book-grid, .horrible-grid {
   display: grid;
@@ -568,7 +599,8 @@ button.score-card { width: 100%; }
     justify-self: start;
   }
   .toolbar { flex-wrap: wrap; }
-  .search-field { flex: 1 1 100%; min-width: 0; }
+  .search-field { flex: 1 1 100%; min-width: 180px; }
+  .search-field input { min-width: 180px; }
   .toolbar .dd, .toolbar .btn { flex: 1 1 calc(50% - 8px); }
   .dd-trigger { width: 100%; }
 }
