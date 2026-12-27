@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <a class="skip-link" href="#main">Bỏ qua đến nội dung</a>
@@ -83,7 +83,6 @@
             <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Chủ đề · Tất cả</button>
             <div class="dd-menu" hidden role="listbox" aria-label="Chủ đề"></div>
           </div>
-          <button type="button" class="plan-expand-toggle" id="btn-plan-expand">Mở hết / Thu gọn</button>
         </div>
 
         <div class="score-row score-row-compact" id="plan-scores"></div>
@@ -104,7 +103,6 @@
             <button type="button" class="btn btn-outline dd-trigger" aria-haspopup="listbox" aria-expanded="false">Trạng thái · Tất cả</button>
             <div class="dd-menu" hidden role="listbox" aria-label="Trạng thái"></div>
           </div>
-          <button type="button" class="plan-expand-toggle" id="btn-shelf-expand">Mở hết / Thu gọn</button>
         </div>
 
         <div id="shelf-list" class="plan-groups"></div>
@@ -139,7 +137,7 @@
           <button type="button" class="btn btn-outline" id="btn-add-wishlist">+ Thêm sách cần mua</button>
         </div>
 
-        <div class="score-row score-row-compact" id="horrible-scores"></div>
+        <div class="score-row score-row-compact score-row-horrible" id="horrible-scores"></div>
         <div id="horrible-list" class="horrible-grid"></div>
 
         <section class="block" id="custom-block" aria-labelledby="custom-title">
@@ -188,6 +186,6 @@
   </div>
 
   <div class="toast" id="toast" hidden role="status"></div>
-  <script src="app.js"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
