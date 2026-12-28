@@ -1616,6 +1616,7 @@
     const wrapped = next.finally(() => {
       if (sync.inFlight === wrapped) sync.inFlight = null;
     });
+    wrapped.catch(() => {});
     sync.inFlight = wrapped;
     return next;
   }
