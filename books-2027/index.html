@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <a class="skip-link" href="#main">Bỏ qua đến nội dung</a>
@@ -33,7 +33,9 @@
           Nhập JSON
           <input type="file" id="import-file" accept="application/json,.json" hidden>
         </label>
+        <button type="button" class="btn btn-outline" id="btn-sync">Đồng bộ</button>
         <button type="button" class="btn btn-outline" id="btn-theme" aria-pressed="false">Sáng / Tối</button>
+        <p class="sync-indicator" id="sync-status">Chưa bật</p>
       </div>
     </aside>
 
@@ -185,7 +187,37 @@
     </div>
   </div>
 
+  <div class="modal" id="sync-modal" hidden>
+    <div class="modal-backdrop" data-close-sync></div>
+    <div class="modal-card modal-form" role="dialog" aria-modal="true" aria-labelledby="sync-title">
+      <button type="button" class="modal-close" data-close-sync aria-label="Đóng">×</button>
+      <h2 id="sync-title">Đồng bộ</h2>
+      <p class="sync-modal-status" id="sync-modal-status">Chưa bật</p>
+      <p class="sync-modal-time" id="sync-modal-time"></p>
+      <form id="sync-form" class="wishlist-form">
+        <label class="field">
+          <span>GitHub Token</span>
+          <input id="sync-token" name="token" type="password" autocomplete="off" spellcheck="false">
+        </label>
+        <p class="sync-help">Tạo Classic token chỉ với quyền gist tại <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Books+2027+Sync" target="_blank" rel="noopener noreferrer">github.com/settings/tokens</a>.</p>
+        <label class="field">
+          <span>Gist ID</span>
+          <div class="sync-gist-row">
+            <input id="sync-gist-id" name="gistId" type="text" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn btn-outline" id="btn-copy-gist" hidden>Sao chép</button>
+          </div>
+        </label>
+        <p class="sync-help">Để trống nếu muốn tự tìm Gist đã có.</p>
+        <div class="sync-actions">
+          <button type="submit" class="btn btn-primary" id="btn-sync-connect">Kết nối &amp; Đồng bộ</button>
+          <button type="button" class="btn btn-outline" id="btn-sync-now" hidden>Đồng bộ ngay</button>
+          <button type="button" class="btn btn-outline" id="btn-sync-disconnect" hidden>Ngắt đồng bộ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden role="status"></div>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

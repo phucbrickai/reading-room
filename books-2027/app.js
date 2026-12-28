@@ -1,6 +1,12 @@
 (() => {
   const STORAGE_KEY = "phuc_reading_hub_2027_v1";
   const THEME_KEY = "phuc_reading_hub_2027_theme";
+  const SYNC_KEY = "phuc_reading_hub_2027_sync_v1";
+  const GITHUB_API = "https://api.github.com";
+  const GIST_FILENAME = "books-2027-sync.json";
+  const GIST_DESCRIPTION = "Books 2027 Reading Hub Sync";
+  const SYNC_DEBOUNCE_MS = 800;
+  const SYNC_PULL_GAP_MS = 30000;
   const HOME_STATUSES = [
     { id: "unread", label: "Chưa đọc" },
     { id: "reading", label: "Đang đọc" },
@@ -74,10 +80,21 @@
     modalTitle: document.getElementById("modal-title"),
     modalMeta: document.getElementById("modal-meta"),
     wishlistModal: document.getElementById("wishlist-modal"),
+    syncModal: document.getElementById("sync-modal"),
+    syncForm: document.getElementById("sync-form"),
+    syncToken: document.getElementById("sync-token"),
+    syncGistId: document.getElementById("sync-gist-id"),
+    syncStatus: document.getElementById("sync-status"),
+    syncModalStatus: document.getElementById("sync-modal-status"),
+    syncModalTime: document.getElementById("sync-modal-time"),
+    copyGistBtn: document.getElementById("btn-copy-gist"),
+    syncNowBtn: document.getElementById("btn-sync-now"),
+    syncDisconnectBtn: document.getElementById("btn-sync-disconnect"),
     toast: document.getElementById("toast"),
     exportBtn: document.getElementById("btn-export"),
     importFile: document.getElementById("import-file"),
     themeBtn: document.getElementById("btn-theme"),
+    syncBtn: document.getElementById("btn-sync"),
     addWishlistBtn: document.getElementById("btn-add-wishlist"),
   };
 
@@ -85,9 +102,20 @@
   let openDropdown = null;
   let lastPlanFilterKey = "";
   let lastShelfFilterKey = "";
+  let syncQueue = Promise.resolve();
+  const sync = {
+    token: "",
+    gistId: "",
+    lastSyncedAt: "",
+    status: "off",
+    dirty: false,
+    inFlight: null,
+    pushTimer: null,
+    applyingRemote: false,
+  };
 
   function emptyStore() {
-    return { version: 1, home: {}, horrible: {}, wishlist: [] };
+    return { version: 1, updatedAt: "", home: {}, horrible: {}, wishlist: [] };
   }
 
   function todayStamp() {
@@ -207,6 +235,7 @@
           completedAt: typeof item.completedAt === "string" ? item.completedAt : "",
         }));
     }
+    if (typeof parsed.updatedAt === "string") next.updatedAt = parsed.updatedAt;
     return next;
   }
 
@@ -220,14 +249,30 @@
     return out;
   }
 
-  function saveStore() {
-    const payload = {
+  function storePayload() {
+    return {
       version: 1,
+      updatedAt: state.store.updatedAt || "",
       home: state.store.home,
       horrible: persistHorrible(),
       wishlist: state.store.wishlist,
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  }
+
+  function persistLocalStore() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(storePayload()));
+      return true;
+    } catch (err) {
+      toast("Trình duyệt đang chặn lưu dữ liệu. Anh kiểm tra chế độ riêng tư giúp mình.");
+      return false;
+    }
+  }
+
+  function saveStore() {
+    state.store.updatedAt = new Date().toISOString();
+    persistLocalStore();
+    if (!sync.applyingRemote) scheduleSyncPush();
   }
 
   function homeRecord(id) {
@@ -1188,11 +1233,550 @@
     document.body.style.overflow = "";
   }
 
+  function formatSyncClock(iso) {
+    if (!iso) return "";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "";
+    const hh = String(date.getHours()).padStart(2, "0");
+    const mm = String(date.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  }
+
+  function syncStatusLabel() {
+    if (sync.status === "syncing") return "Đang đồng bộ";
+    if (sync.status === "error") return "Lỗi đồng bộ";
+    if (sync.status === "ok") {
+      const clock = formatSyncClock(sync.lastSyncedAt);
+      return clock ? `Đã đồng bộ · ${clock}` : "Đã đồng bộ";
+    }
+    return "Chưa bật";
+  }
+
+  function isSyncConfigured() {
+    return Boolean(sync.token && sync.gistId);
+  }
+
+  function updateSyncUi() {
+    const label = syncStatusLabel();
+    if (els.syncStatus) els.syncStatus.textContent = label;
+    if (els.syncModalStatus) els.syncModalStatus.textContent = label;
+    if (els.syncModalTime) {
+      els.syncModalTime.textContent = sync.lastSyncedAt
+        ? `Lần đồng bộ gần nhất: ${formatSyncClock(sync.lastSyncedAt)}`
+        : "";
+    }
+    const connected = isSyncConfigured();
+    if (els.syncNowBtn) els.syncNowBtn.hidden = !connected;
+    if (els.syncDisconnectBtn) els.syncDisconnectBtn.hidden = !sync.token;
+    if (els.copyGistBtn) els.copyGistBtn.hidden = !sync.gistId;
+    if (els.syncGistId && document.activeElement !== els.syncGistId) {
+      els.syncGistId.value = sync.gistId || "";
+    }
+  }
+
+  function loadSyncConfig() {
+    try {
+      const raw = localStorage.getItem(SYNC_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+      sync.token = typeof parsed.token === "string" ? parsed.token : "";
+      sync.gistId = typeof parsed.gistId === "string" ? parsed.gistId : "";
+      sync.lastSyncedAt = typeof parsed.lastSyncedAt === "string" ? parsed.lastSyncedAt : "";
+      sync.status = sync.token ? (sync.lastSyncedAt ? "ok" : "off") : "off";
+      if (sync.token && !sync.gistId) sync.status = "off";
+    } catch (err) {
+      sync.token = "";
+      sync.gistId = "";
+      sync.lastSyncedAt = "";
+      sync.status = "off";
+    }
+  }
+
+  function persistSyncConfig() {
+    try {
+      if (!sync.token) {
+        localStorage.removeItem(SYNC_KEY);
+        return true;
+      }
+      localStorage.setItem(
+        SYNC_KEY,
+        JSON.stringify({
+          token: sync.token,
+          gistId: sync.gistId || "",
+          lastSyncedAt: sync.lastSyncedAt || "",
+        })
+      );
+      return true;
+    } catch (err) {
+      toast("Trình duyệt đang chặn lưu dữ liệu. Anh kiểm tra chế độ riêng tư giúp mình.");
+      return false;
+    }
+  }
+
+  function setSyncStatus(status) {
+    sync.status = status;
+    updateSyncUi();
+  }
+
+  function markSynced() {
+    sync.lastSyncedAt = new Date().toISOString();
+    sync.dirty = false;
+    persistSyncConfig();
+    setSyncStatus("ok");
+  }
+
+  function syncErrorMessage(err) {
+    if (!err) return "Không đồng bộ được. Dữ liệu vẫn lưu trên máy này.";
+    if (err.status === 401) return "Token không hợp lệ hoặc đã hết hạn. Dữ liệu vẫn lưu trên máy này.";
+    if (err.status === 403) return "Token không có quyền gist, hoặc GitHub đang giới hạn truy cập. Dữ liệu vẫn lưu trên máy này.";
+    if (err.status === 404) return "Không tìm thấy Gist. Anh kiểm tra Gist ID giúp mình. Dữ liệu vẫn lưu trên máy này.";
+    if (err.status) return `GitHub trả về lỗi ${err.status}. Dữ liệu vẫn lưu trên máy này.`;
+    return "Không kết nối được GitHub. Dữ liệu vẫn lưu trên máy này.";
+  }
+
+  function handleSyncError(err, { toastUser } = { toastUser: true }) {
+    console.warn("Đồng bộ Gist thất bại", err);
+    setSyncStatus("error");
+    if (toastUser) toast(syncErrorMessage(err));
+  }
+
+  async function githubFetch(path, options = {}) {
+    let res;
+    try {
+      res = await fetch(`${GITHUB_API}${path}`, {
+        ...options,
+        cache: "no-store",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${sync.token}`,
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...(options.headers || {}),
+        },
+      });
+    } catch (err) {
+      const wrapped = new Error("network");
+      wrapped.cause = err;
+      throw wrapped;
+    }
+    if (!res.ok) {
+      const error = new Error(`GitHub ${res.status}`);
+      error.status = res.status;
+      throw error;
+    }
+    if (res.status === 204) return null;
+    return res.json();
+  }
+
+  async function readGistFileContent(file) {
+    if (!file) return "";
+    if (file.truncated && file.raw_url) {
+      const res = await fetch(file.raw_url, {
+        cache: "no-store",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${sync.token}`,
+        },
+      });
+      if (!res.ok) {
+        const error = new Error(`GitHub ${res.status}`);
+        error.status = res.status;
+        throw error;
+      }
+      return res.text();
+    }
+    return typeof file.content === "string" ? file.content : "";
+  }
+
+  async function parseGistStore(gist) {
+    const file = gist && gist.files ? gist.files[GIST_FILENAME] : null;
+    const content = await readGistFileContent(file);
+    if (!content.trim()) return emptyStore();
+    return normalizeStore(JSON.parse(content));
+  }
+
+  function parseTime(iso) {
+    const value = Date.parse(iso || "");
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  function newerStamp(a, b) {
+    if (!a) return b || "";
+    if (!b) return a || "";
+    return a >= b ? a : b;
+  }
+
+  function isDefaultHomeRecord(rec) {
+    return !rec || ((rec.status || "unread") === "unread" && !rec.note && !rec.completedAt);
+  }
+
+  function mergeHomeRecord(localRec, remoteRec, localNewer) {
+    if (isDefaultHomeRecord(localRec) && isDefaultHomeRecord(remoteRec)) {
+      return { status: "unread", note: "", completedAt: "" };
+    }
+    if (isDefaultHomeRecord(localRec)) return { ...remoteRec };
+    if (isDefaultHomeRecord(remoteRec)) return { ...localRec };
+    const winner = localNewer ? localRec : remoteRec;
+    const loser = localNewer ? remoteRec : localRec;
+    const status = winner.status;
+    const note = winner.note || loser.note || "";
+    let completedAt = "";
+    if (homeCompleted(status)) {
+      completedAt = winner.completedAt || "";
+      if (homeCompleted(loser.status)) completedAt = newerStamp(winner.completedAt, loser.completedAt);
+      else completedAt = winner.completedAt || loser.completedAt || "";
+    }
+    return { status, note, completedAt };
+  }
+
+  function mergeHorribleRecord(localVal, remoteVal, localNewer) {
+    const localRec = normalizeHorribleValue(localVal);
+    const remoteRec = normalizeHorribleValue(remoteVal);
+    if (!localRec) return remoteRec ? (remoteRec.completedAt ? remoteRec : remoteRec.status) : null;
+    if (!remoteRec) return localRec.completedAt ? localRec : localRec.status;
+    const winner = localNewer ? localRec : remoteRec;
+    const loser = localNewer ? remoteRec : localRec;
+    let completedAt = "";
+    if (winner.status === "read") {
+      completedAt = winner.completedAt || "";
+      if (loser.status === "read") completedAt = newerStamp(winner.completedAt, loser.completedAt);
+      else completedAt = winner.completedAt || loser.completedAt || "";
+    }
+    return completedAt ? { status: winner.status, completedAt } : winner.status;
+  }
+
+  function mergeWishlistItem(localItem, remoteItem, localNewer) {
+    const winner = localNewer ? localItem : remoteItem;
+    const loser = localNewer ? remoteItem : localItem;
+    const status = winner.status || loser.status || "need";
+    let completedAt = "";
+    if (status === "read") {
+      completedAt = winner.completedAt || "";
+      if (loser.status === "read") completedAt = newerStamp(winner.completedAt, loser.completedAt);
+      else completedAt = winner.completedAt || loser.completedAt || "";
+    }
+    return {
+      id: winner.id || loser.id,
+      title: winner.title || loser.title,
+      author: winner.author || loser.author || "",
+      category: winner.category || loser.category || "",
+      note: winner.note || loser.note || "",
+      status,
+      completedAt,
+    };
+  }
+
+  function mergeStores(localStore, remoteStore) {
+    const local = normalizeStore(localStore);
+    const remote = normalizeStore(remoteStore);
+    const localNewer = parseTime(local.updatedAt) >= parseTime(remote.updatedAt);
+    const next = emptyStore();
+    const homeIds = new Set([...Object.keys(local.home), ...Object.keys(remote.home)]);
+    homeIds.forEach((id) => {
+      const rec = mergeHomeRecord(local.home[id], remote.home[id], localNewer);
+      if (!isDefaultHomeRecord(rec)) next.home[id] = rec;
+    });
+    const horribleIds = new Set([...Object.keys(local.horrible), ...Object.keys(remote.horrible)]);
+    horribleIds.forEach((id) => {
+      const rec = mergeHorribleRecord(local.horrible[id], remote.horrible[id], localNewer);
+      if (rec) next.horrible[id] = rec;
+    });
+    const mergedById = new Map();
+    remote.wishlist.forEach((item) => mergedById.set(item.id, item));
+    local.wishlist.forEach((item) => {
+      if (mergedById.has(item.id)) mergedById.set(item.id, mergeWishlistItem(item, mergedById.get(item.id), localNewer));
+      else mergedById.set(item.id, item);
+    });
+    const seen = new Set();
+    local.wishlist.forEach((item) => {
+      next.wishlist.push(mergedById.get(item.id));
+      seen.add(item.id);
+    });
+    remote.wishlist.forEach((item) => {
+      if (seen.has(item.id)) return;
+      next.wishlist.push(mergedById.get(item.id));
+      seen.add(item.id);
+    });
+    next.updatedAt = localNewer ? local.updatedAt || remote.updatedAt || "" : remote.updatedAt || local.updatedAt || "";
+    return next;
+  }
+
+  function storeContentKey(store) {
+    const normalized = normalizeStore(store);
+    const home = {};
+    Object.entries(normalized.home).forEach(([id, rec]) => {
+      if (!isDefaultHomeRecord(rec)) home[id] = rec;
+    });
+    return JSON.stringify({
+      home,
+      horrible: persistHorribleFrom(normalized),
+      wishlist: normalized.wishlist,
+    });
+  }
+
+  function persistHorribleFrom(store) {
+    const out = {};
+    Object.entries(store.horrible || {}).forEach(([id, value]) => {
+      const rec = normalizeHorribleValue(value);
+      if (!rec) return;
+      out[id] = rec.completedAt ? rec : rec.status;
+    });
+    return out;
+  }
+
+  function storesEqual(a, b) {
+    return storeContentKey(a) === storeContentKey(b);
+  }
+
+  function applyMergedStore(merged) {
+    sync.applyingRemote = true;
+    state.store = normalizeStore(merged);
+    persistLocalStore();
+    sync.applyingRemote = false;
+    if (state.plan && state.horrible) renderAll();
+  }
+
+  async function discoverGistId() {
+    const gists = await githubFetch("/gists?per_page=100");
+    if (!Array.isArray(gists)) return "";
+    const matches = gists
+      .filter((gist) => gist && gist.files && gist.files[GIST_FILENAME])
+      .sort((a, b) => parseTime(b.updated_at) - parseTime(a.updated_at));
+    return matches[0] ? matches[0].id : "";
+  }
+
+  async function createSecretGist() {
+    if (!state.store.updatedAt) state.store.updatedAt = new Date().toISOString();
+    persistLocalStore();
+    const gist = await githubFetch("/gists", {
+      method: "POST",
+      body: JSON.stringify({
+        description: GIST_DESCRIPTION,
+        public: false,
+        files: {
+          [GIST_FILENAME]: { content: JSON.stringify(storePayload()) },
+        },
+      }),
+    });
+    sync.gistId = gist.id;
+    persistSyncConfig();
+    return gist;
+  }
+
+  async function fetchRemoteStore() {
+    const gist = await githubFetch(`/gists/${encodeURIComponent(sync.gistId)}`);
+    return parseGistStore(gist);
+  }
+
+  async function pushStore({ keepalive } = {}) {
+    const body = JSON.stringify({
+      files: {
+        [GIST_FILENAME]: { content: JSON.stringify(storePayload()) },
+      },
+    });
+    if (keepalive) {
+      fetch(`${GITHUB_API}/gists/${encodeURIComponent(sync.gistId)}`, {
+        method: "PATCH",
+        cache: "no-store",
+        keepalive: true,
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${sync.token}`,
+          "Content-Type": "application/json",
+        },
+        body,
+      }).catch(() => {});
+      return;
+    }
+    await githubFetch(`/gists/${encodeURIComponent(sync.gistId)}`, {
+      method: "PATCH",
+      body,
+    });
+    sync.dirty = false;
+  }
+
+  async function pullMergePush() {
+    const localSnapshot = normalizeStore(storePayload());
+    const remote = await fetchRemoteStore();
+    const merged = mergeStores(localSnapshot, remote);
+    const localChanged = !storesEqual(merged, localSnapshot);
+    const remoteNeedsUpdate = !storesEqual(merged, remote) || sync.dirty;
+    if (localChanged) applyMergedStore(merged);
+    else if (!state.store.updatedAt && merged.updatedAt) state.store.updatedAt = merged.updatedAt;
+    if (remoteNeedsUpdate) {
+      state.store.updatedAt = new Date().toISOString();
+      persistLocalStore();
+      await pushStore();
+    }
+  }
+
+  function enqueueSync(work) {
+    const next = syncQueue.then(work, work);
+    syncQueue = next.catch(() => {});
+    const wrapped = next.finally(() => {
+      if (sync.inFlight === wrapped) sync.inFlight = null;
+    });
+    wrapped.catch(() => {});
+    sync.inFlight = wrapped;
+    return next;
+  }
+
+  async function executeSync(options = {}) {
+    if (!sync.token) return;
+    setSyncStatus("syncing");
+    try {
+      const typedGist = options.gistId;
+      if (typedGist) sync.gistId = typedGist;
+      if (!sync.gistId && options.discover) {
+        const found = await discoverGistId();
+        if (found) {
+          sync.gistId = found;
+          persistSyncConfig();
+        }
+      }
+      if (!sync.gistId && options.createIfMissing) {
+        await createSecretGist();
+        markSynced();
+        updateSyncUi();
+        return;
+      }
+      if (!sync.gistId) {
+        const error = new Error("missing gist");
+        error.status = 404;
+        throw error;
+      }
+      persistSyncConfig();
+      if (options.pull) await pullMergePush();
+      else await pushStore();
+      markSynced();
+      updateSyncUi();
+    } catch (err) {
+      handleSyncError(err, { toastUser: options.toastUser !== false });
+      throw err;
+    }
+  }
+
+  async function runSync(options = {}) {
+    if (!sync.token) return;
+    return enqueueSync(() => executeSync(options));
+  }
+
+  function scheduleSyncPush() {
+    if (!sync.token || !sync.gistId) return;
+    sync.dirty = true;
+    clearTimeout(sync.pushTimer);
+    sync.pushTimer = setTimeout(() => {
+      pushNow().catch(() => {});
+    }, SYNC_DEBOUNCE_MS);
+  }
+
+  async function pushNow() {
+    if (!sync.token || !sync.gistId) return;
+    return runSync({ pull: false, toastUser: true });
+  }
+
+  async function pullIfConfigured({ toastUser } = { toastUser: false }) {
+    if (!sync.token) return;
+    if (!sync.gistId) {
+      return runSync({ discover: true, createIfMissing: false, pull: true, toastUser }).catch(() => {});
+    }
+    return runSync({ pull: true, toastUser }).catch(() => {});
+  }
+
+  function flushSyncOnHide() {
+    if (!sync.token || !sync.gistId || !sync.dirty) return;
+    clearTimeout(sync.pushTimer);
+    pushStore({ keepalive: true });
+    sync.dirty = false;
+  }
+
+  function openSyncModal() {
+    els.syncModal.hidden = false;
+    document.body.style.overflow = "hidden";
+    if (els.syncToken) els.syncToken.value = sync.token || "";
+    if (els.syncGistId) els.syncGistId.value = sync.gistId || "";
+    updateSyncUi();
+    if (els.syncToken) els.syncToken.focus();
+  }
+
+  function closeSyncModal() {
+    els.syncModal.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  async function connectAndSync() {
+    const token = (els.syncToken.value || "").trim() || sync.token;
+    const gistId = (els.syncGistId.value || "").trim();
+    if (!token) {
+      toast("Anh dán GitHub Token giúp mình.");
+      return;
+    }
+    sync.token = token;
+    if (gistId) sync.gistId = gistId;
+    persistSyncConfig();
+    try {
+      await runSync({
+        gistId,
+        discover: !gistId,
+        createIfMissing: true,
+        pull: true,
+        toastUser: true,
+      });
+      toast("Đã kết nối đồng bộ.");
+    } catch (err) {
+      /* status and toast already handled */
+    }
+  }
+
+  async function syncNow() {
+    if (!sync.token) {
+      toast("Anh kết nối GitHub Token trước giúp mình.");
+      return;
+    }
+    try {
+      await runSync({
+        discover: !sync.gistId,
+        createIfMissing: true,
+        pull: true,
+        toastUser: true,
+      });
+      toast("Đã đồng bộ xong.");
+    } catch (err) {
+      /* status and toast already handled */
+    }
+  }
+
+  function disconnectSync() {
+    clearTimeout(sync.pushTimer);
+    sync.token = "";
+    sync.gistId = "";
+    sync.lastSyncedAt = "";
+    sync.dirty = false;
+    sync.status = "off";
+    persistSyncConfig();
+    if (els.syncToken) els.syncToken.value = "";
+    if (els.syncGistId) els.syncGistId.value = "";
+    updateSyncUi();
+    toast("Đã ngắt đồng bộ. Dữ liệu trên máy và Gist vẫn giữ nguyên.");
+  }
+
+  async function copyGistId() {
+    if (!sync.gistId) return;
+    try {
+      await navigator.clipboard.writeText(sync.gistId);
+      toast("Đã sao chép Gist ID.");
+    } catch (err) {
+      els.syncGistId.select();
+      toast("Anh sao chép Gist ID giúp mình.");
+    }
+  }
+
   function exportBackup() {
     const payload = {
       key: STORAGE_KEY,
       exportedAt: new Date().toISOString(),
       version: 1,
+      updatedAt: state.store.updatedAt || "",
       home: state.store.home,
       horrible: persistHorrible(),
       wishlist: state.store.wishlist,
@@ -1414,12 +1998,23 @@
     els.themeBtn.addEventListener("click", () => {
       applyTheme(state.theme === "dark" ? "light" : "dark");
     });
+    els.syncBtn.addEventListener("click", openSyncModal);
+    els.syncForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      connectAndSync();
+    });
+    els.syncNowBtn.addEventListener("click", syncNow);
+    els.syncDisconnectBtn.addEventListener("click", disconnectSync);
+    els.copyGistBtn.addEventListener("click", copyGistId);
 
     els.coverModal.addEventListener("click", (event) => {
       if (event.target.closest("[data-close-modal]")) closeCover();
     });
     els.wishlistModal.addEventListener("click", (event) => {
       if (event.target.closest("[data-close-wishlist]")) closeWishlistModal();
+    });
+    els.syncModal.addEventListener("click", (event) => {
+      if (event.target.closest("[data-close-sync]")) closeSyncModal();
     });
 
     document.addEventListener("click", () => closeDropdown());
@@ -1433,6 +2028,7 @@
         }
         if (!els.coverModal.hidden) closeCover();
         if (!els.wishlistModal.hidden) closeWishlistModal();
+        if (!els.syncModal.hidden) closeSyncModal();
       }
       if (!openDropdown) return;
       const dd = dropdowns[openDropdown];
@@ -1460,10 +2056,19 @@
       },
       true
     );
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || !sync.token) return;
+      const last = parseTime(sync.lastSyncedAt);
+      if (last && Date.now() - last < SYNC_PULL_GAP_MS) return;
+      pullIfConfigured({ toastUser: false });
+    });
+    window.addEventListener("pagehide", flushSyncOnHide);
   }
 
   async function init() {
     applyTheme(loadTheme());
+    loadSyncConfig();
+    updateSyncUi();
     try {
       const [plan, horrible] = await Promise.all([
         fetch("data/books-2027-plan.json").then((r) => {
@@ -1482,6 +2087,7 @@
       bindEvents();
       setTab("home");
       renderAll();
+      if (sync.token) pullIfConfigured({ toastUser: false });
     } catch (err) {
       console.error(err);
       els.homeReadList.innerHTML = `<div class="empty">Không tải được dữ liệu. Anh mở trang qua máy chủ tĩnh hoặc GitHub Pages giúp mình nhé.</div>`;
