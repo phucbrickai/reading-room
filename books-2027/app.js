@@ -112,10 +112,15 @@
     inFlight: null,
     pushTimer: null,
     applyingRemote: false,
+    lastRemote: null,
   };
 
   function emptyStore() {
-    return { version: 1, updatedAt: "", home: {}, horrible: {}, wishlist: [] };
+    return { version: 1, updatedAt: "", home: {}, horrible: {}, wishlist: [], deletedWishlist: {} };
+  }
+
+  function stampNow() {
+    return new Date().toISOString();
   }
 
   function todayStamp() {
@@ -198,10 +203,22 @@
     if (!value || typeof value !== "object") return null;
     const status = HORRIBLE_STATUSES.some((s) => s.id === value.status) ? value.status : null;
     if (!status) return null;
-    return {
+    const rec = {
       status,
       completedAt: typeof value.completedAt === "string" ? value.completedAt : "",
     };
+    if (typeof value.updatedAt === "string" && value.updatedAt) rec.updatedAt = value.updatedAt;
+    return rec;
+  }
+
+  function persistHorribleValue(rec) {
+    if (!rec) return null;
+    if (rec.completedAt || rec.updatedAt) {
+      const out = { status: rec.status, completedAt: rec.completedAt || "" };
+      if (rec.updatedAt) out.updatedAt = rec.updatedAt;
+      return out;
+    }
+    return rec.status;
   }
 
   function normalizeStore(parsed) {
@@ -216,24 +233,34 @@
         note: typeof value.note === "string" ? value.note : "",
         completedAt: typeof value.completedAt === "string" ? value.completedAt : "",
       };
+      if (typeof value.updatedAt === "string" && value.updatedAt) next.home[id].updatedAt = value.updatedAt;
     });
     const horrible = parsed.horrible && typeof parsed.horrible === "object" ? parsed.horrible : {};
     Object.entries(horrible).forEach(([id, value]) => {
       const rec = normalizeHorribleValue(value);
-      if (rec) next.horrible[id] = rec.completedAt ? rec : rec.status;
+      if (rec) next.horrible[id] = persistHorribleValue(rec);
     });
     if (Array.isArray(parsed.wishlist)) {
       next.wishlist = parsed.wishlist
         .filter((item) => item && typeof item.title === "string" && item.title.trim())
-        .map((item) => ({
-          id: String(item.id || `custom-${Date.now()}-${Math.random().toString(16).slice(2)}`),
-          title: item.title.trim(),
-          author: typeof item.author === "string" ? item.author : "",
-          category: typeof item.category === "string" ? item.category : "",
-          note: typeof item.note === "string" ? item.note : "",
-          status: HORRIBLE_STATUSES.some((s) => s.id === item.status) ? item.status : "need",
-          completedAt: typeof item.completedAt === "string" ? item.completedAt : "",
-        }));
+        .map((item) => {
+          const nextItem = {
+            id: String(item.id || `custom-${Date.now()}-${Math.random().toString(16).slice(2)}`),
+            title: item.title.trim(),
+            author: typeof item.author === "string" ? item.author : "",
+            category: typeof item.category === "string" ? item.category : "",
+            note: typeof item.note === "string" ? item.note : "",
+            status: HORRIBLE_STATUSES.some((s) => s.id === item.status) ? item.status : "need",
+            completedAt: typeof item.completedAt === "string" ? item.completedAt : "",
+          };
+          if (typeof item.updatedAt === "string" && item.updatedAt) nextItem.updatedAt = item.updatedAt;
+          return nextItem;
+        });
+    }
+    if (parsed.deletedWishlist && typeof parsed.deletedWishlist === "object") {
+      Object.entries(parsed.deletedWishlist).forEach(([id, stamp]) => {
+        if (typeof stamp === "string" && stamp) next.deletedWishlist[id] = stamp;
+      });
     }
     if (typeof parsed.updatedAt === "string") next.updatedAt = parsed.updatedAt;
     return next;
@@ -244,7 +271,7 @@
     Object.entries(state.store.horrible).forEach(([id, value]) => {
       const rec = normalizeHorribleValue(value);
       if (!rec) return;
-      out[id] = rec.completedAt ? rec : rec.status;
+      out[id] = persistHorribleValue(rec);
     });
     return out;
   }
@@ -256,6 +283,7 @@
       home: state.store.home,
       horrible: persistHorrible(),
       wishlist: state.store.wishlist,
+      deletedWishlist: state.store.deletedWishlist || {},
     };
   }
 
@@ -327,12 +355,15 @@
     rec.status = status;
     if (homeCompleted(status)) rec.completedAt = rec.completedAt || todayStamp();
     else rec.completedAt = "";
+    rec.updatedAt = stampNow();
     saveStore();
     renderAll();
   }
 
   function setHomeNote(id, note) {
-    homeRecord(id).note = note;
+    const rec = homeRecord(id);
+    rec.note = note;
+    rec.updatedAt = stampNow();
     saveStore();
   }
 
@@ -341,8 +372,9 @@
     const next = {
       status,
       completedAt: status === "read" ? prev.completedAt || todayStamp() : "",
+      updatedAt: stampNow(),
     };
-    state.store.horrible[id] = next.completedAt ? next : next.status;
+    state.store.horrible[id] = persistHorribleValue(next);
     saveStore();
     renderAll();
   }
@@ -352,6 +384,7 @@
     if (!item) return;
     item.status = status;
     item.completedAt = status === "read" ? item.completedAt || todayStamp() : "";
+    item.updatedAt = stampNow();
     saveStore();
     renderAll();
   }
@@ -1321,9 +1354,8 @@
 
   function markSynced() {
     sync.lastSyncedAt = new Date().toISOString();
-    sync.dirty = false;
     persistSyncConfig();
-    setSyncStatus("ok");
+    setSyncStatus(sync.dirty ? "syncing" : "ok");
   }
 
   function syncErrorMessage(err) {
@@ -1410,60 +1442,57 @@
     return !rec || ((rec.status || "unread") === "unread" && !rec.note && !rec.completedAt);
   }
 
-  function mergeHomeRecord(localRec, remoteRec, localNewer) {
-    if (isDefaultHomeRecord(localRec) && isDefaultHomeRecord(remoteRec)) {
-      return { status: "unread", note: "", completedAt: "" };
-    }
-    if (isDefaultHomeRecord(localRec)) return { ...remoteRec };
-    if (isDefaultHomeRecord(remoteRec)) return { ...localRec };
-    const winner = localNewer ? localRec : remoteRec;
-    const loser = localNewer ? remoteRec : localRec;
-    const status = winner.status;
-    const note = winner.note || loser.note || "";
-    let completedAt = "";
-    if (homeCompleted(status)) {
-      completedAt = winner.completedAt || "";
-      if (homeCompleted(loser.status)) completedAt = newerStamp(winner.completedAt, loser.completedAt);
-      else completedAt = winner.completedAt || loser.completedAt || "";
-    }
-    return { status, note, completedAt };
+  function recordTime(rec) {
+    return parseTime(rec && rec.updatedAt);
   }
 
-  function mergeHorribleRecord(localVal, remoteVal, localNewer) {
+  function pickNewerRecord(localRec, remoteRec, localStoreNewer) {
+    const localTime = recordTime(localRec);
+    const remoteTime = recordTime(remoteRec);
+    if (localTime || remoteTime) {
+      if (localTime === remoteTime) return localStoreNewer ? localRec : remoteRec;
+      return localTime > remoteTime ? localRec : remoteRec;
+    }
+    return localStoreNewer ? localRec : remoteRec;
+  }
+
+  function mergeHomeRecord(localRec, remoteRec, localStoreNewer) {
+    if (!localRec && !remoteRec) return null;
+    if (!localRec) return { ...remoteRec };
+    if (!remoteRec) return { ...localRec };
+    const localTime = recordTime(localRec);
+    const remoteTime = recordTime(remoteRec);
+    if (!localTime && !remoteTime) {
+      if (isDefaultHomeRecord(localRec) && !isDefaultHomeRecord(remoteRec)) return { ...remoteRec };
+      if (isDefaultHomeRecord(remoteRec) && !isDefaultHomeRecord(localRec)) return { ...localRec };
+    }
+    return { ...pickNewerRecord(localRec, remoteRec, localStoreNewer) };
+  }
+
+  function mergeHorribleRecord(localVal, remoteVal, localStoreNewer) {
     const localRec = normalizeHorribleValue(localVal);
     const remoteRec = normalizeHorribleValue(remoteVal);
-    if (!localRec) return remoteRec ? (remoteRec.completedAt ? remoteRec : remoteRec.status) : null;
-    if (!remoteRec) return localRec.completedAt ? localRec : localRec.status;
-    const winner = localNewer ? localRec : remoteRec;
-    const loser = localNewer ? remoteRec : localRec;
-    let completedAt = "";
-    if (winner.status === "read") {
-      completedAt = winner.completedAt || "";
-      if (loser.status === "read") completedAt = newerStamp(winner.completedAt, loser.completedAt);
-      else completedAt = winner.completedAt || loser.completedAt || "";
-    }
-    return completedAt ? { status: winner.status, completedAt } : winner.status;
+    if (!localRec && !remoteRec) return null;
+    if (!localRec) return persistHorribleValue(remoteRec);
+    if (!remoteRec) return persistHorribleValue(localRec);
+    return persistHorribleValue(pickNewerRecord(localRec, remoteRec, localStoreNewer));
   }
 
-  function mergeWishlistItem(localItem, remoteItem, localNewer) {
-    const winner = localNewer ? localItem : remoteItem;
-    const loser = localNewer ? remoteItem : localItem;
-    const status = winner.status || loser.status || "need";
-    let completedAt = "";
-    if (status === "read") {
-      completedAt = winner.completedAt || "";
-      if (loser.status === "read") completedAt = newerStamp(winner.completedAt, loser.completedAt);
-      else completedAt = winner.completedAt || loser.completedAt || "";
-    }
-    return {
-      id: winner.id || loser.id,
-      title: winner.title || loser.title,
-      author: winner.author || loser.author || "",
-      category: winner.category || loser.category || "",
-      note: winner.note || loser.note || "",
-      status,
-      completedAt,
-    };
+  function mergeWishlistItem(localItem, remoteItem, localStoreNewer) {
+    if (!localItem) return { ...remoteItem };
+    if (!remoteItem) return { ...localItem };
+    return { ...pickNewerRecord(localItem, remoteItem, localStoreNewer) };
+  }
+
+  function mergeDeletedWishlist(localDeleted, remoteDeleted) {
+    const next = {};
+    const ids = new Set([...Object.keys(localDeleted || {}), ...Object.keys(remoteDeleted || {})]);
+    ids.forEach((id) => {
+      const localStamp = localDeleted && localDeleted[id];
+      const remoteStamp = remoteDeleted && remoteDeleted[id];
+      next[id] = parseTime(localStamp) >= parseTime(remoteStamp) ? localStamp || remoteStamp : remoteStamp;
+    });
+    return next;
   }
 
   function mergeStores(localStore, remoteStore) {
@@ -1474,13 +1503,14 @@
     const homeIds = new Set([...Object.keys(local.home), ...Object.keys(remote.home)]);
     homeIds.forEach((id) => {
       const rec = mergeHomeRecord(local.home[id], remote.home[id], localNewer);
-      if (!isDefaultHomeRecord(rec)) next.home[id] = rec;
+      if (rec && (!isDefaultHomeRecord(rec) || rec.updatedAt)) next.home[id] = rec;
     });
     const horribleIds = new Set([...Object.keys(local.horrible), ...Object.keys(remote.horrible)]);
     horribleIds.forEach((id) => {
       const rec = mergeHorribleRecord(local.horrible[id], remote.horrible[id], localNewer);
       if (rec) next.horrible[id] = rec;
     });
+    next.deletedWishlist = mergeDeletedWishlist(local.deletedWishlist, remote.deletedWishlist);
     const mergedById = new Map();
     remote.wishlist.forEach((item) => mergedById.set(item.id, item));
     local.wishlist.forEach((item) => {
@@ -1488,15 +1518,15 @@
       else mergedById.set(item.id, item);
     });
     const seen = new Set();
-    local.wishlist.forEach((item) => {
-      next.wishlist.push(mergedById.get(item.id));
+    const consider = (item) => {
+      if (!item || seen.has(item.id)) return;
+      const deletedAt = next.deletedWishlist[item.id];
+      if (deletedAt && parseTime(deletedAt) >= recordTime(item)) return;
+      next.wishlist.push(item);
       seen.add(item.id);
-    });
-    remote.wishlist.forEach((item) => {
-      if (seen.has(item.id)) return;
-      next.wishlist.push(mergedById.get(item.id));
-      seen.add(item.id);
-    });
+    };
+    local.wishlist.forEach(consider);
+    remote.wishlist.forEach(consider);
     next.updatedAt = localNewer ? local.updatedAt || remote.updatedAt || "" : remote.updatedAt || local.updatedAt || "";
     return next;
   }
@@ -1505,12 +1535,13 @@
     const normalized = normalizeStore(store);
     const home = {};
     Object.entries(normalized.home).forEach(([id, rec]) => {
-      if (!isDefaultHomeRecord(rec)) home[id] = rec;
+      if (!isDefaultHomeRecord(rec) || rec.updatedAt) home[id] = rec;
     });
     return JSON.stringify({
       home,
       horrible: persistHorribleFrom(normalized),
       wishlist: normalized.wishlist,
+      deletedWishlist: normalized.deletedWishlist,
     });
   }
 
@@ -1519,7 +1550,7 @@
     Object.entries(store.horrible || {}).forEach(([id, value]) => {
       const rec = normalizeHorribleValue(value);
       if (!rec) return;
-      out[id] = rec.completedAt ? rec : rec.status;
+      out[id] = persistHorribleValue(rec);
     });
     return out;
   }
@@ -1565,7 +1596,13 @@
 
   async function fetchRemoteStore() {
     const gist = await githubFetch(`/gists/${encodeURIComponent(sync.gistId)}`);
-    return parseGistStore(gist);
+    const remote = await parseGistStore(gist);
+    sync.lastRemote = remote;
+    return remote;
+  }
+
+  function currentStore() {
+    return normalizeStore(storePayload());
   }
 
   async function pushStore({ keepalive } = {}) {
@@ -1592,22 +1629,34 @@
       method: "PATCH",
       body,
     });
-    sync.dirty = false;
   }
 
   async function pullMergePush() {
-    const localSnapshot = normalizeStore(storePayload());
-    const remote = await fetchRemoteStore();
-    const merged = mergeStores(localSnapshot, remote);
-    const localChanged = !storesEqual(merged, localSnapshot);
-    const remoteNeedsUpdate = !storesEqual(merged, remote) || sync.dirty;
-    if (localChanged) applyMergedStore(merged);
-    else if (!state.store.updatedAt && merged.updatedAt) state.store.updatedAt = merged.updatedAt;
-    if (remoteNeedsUpdate) {
-      state.store.updatedAt = new Date().toISOString();
-      persistLocalStore();
-      await pushStore();
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const remote = await fetchRemoteStore();
+      let local = currentStore();
+      let merged = mergeStores(local, remote);
+      if (!storesEqual(merged, local)) applyMergedStore(merged);
+      local = currentStore();
+      merged = mergeStores(local, remote);
+      if (!storesEqual(merged, local)) applyMergedStore(merged);
+      const toPush = currentStore();
+      if (!storesEqual(toPush, remote)) {
+        if (!state.store.updatedAt) state.store.updatedAt = stampNow();
+        persistLocalStore();
+        await pushStore();
+        sync.lastRemote = currentStore();
+      }
+      const verify = await fetchRemoteStore();
+      const latest = currentStore();
+      const reconciled = mergeStores(latest, verify);
+      if (storesEqual(reconciled, verify) && storesEqual(reconciled, latest)) {
+        sync.dirty = false;
+        return;
+      }
+      if (!storesEqual(reconciled, latest)) applyMergedStore(reconciled);
     }
+    sync.dirty = true;
   }
 
   function enqueueSync(work) {
@@ -1646,9 +1695,9 @@
         throw error;
       }
       persistSyncConfig();
-      if (options.pull) await pullMergePush();
-      else await pushStore();
+      await pullMergePush();
       markSynced();
+      if (sync.dirty) scheduleSyncPush();
       updateSyncUi();
     } catch (err) {
       handleSyncError(err, { toastUser: options.toastUser !== false });
@@ -1672,7 +1721,7 @@
 
   async function pushNow() {
     if (!sync.token || !sync.gistId) return;
-    return runSync({ pull: false, toastUser: true });
+    return runSync({ pull: true, toastUser: true });
   }
 
   async function pullIfConfigured({ toastUser } = { toastUser: false }) {
@@ -1686,8 +1735,15 @@
   function flushSyncOnHide() {
     if (!sync.token || !sync.gistId || !sync.dirty) return;
     clearTimeout(sync.pushTimer);
+    const local = currentStore();
+    const merged = sync.lastRemote ? mergeStores(local, sync.lastRemote) : local;
+    const previous = state.store;
+    sync.applyingRemote = true;
+    state.store = merged;
     pushStore({ keepalive: true });
-    sync.dirty = false;
+    state.store = previous;
+    sync.applyingRemote = false;
+    pullIfConfigured({ toastUser: false });
   }
 
   function openSyncModal() {
@@ -1780,6 +1836,7 @@
       home: state.store.home,
       horrible: persistHorrible(),
       wishlist: state.store.wishlist,
+      deletedWishlist: state.store.deletedWishlist || {},
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -1973,6 +2030,7 @@
         note: String(data.get("note") || "").trim(),
         status: "need",
         completedAt: "",
+        updatedAt: stampNow(),
       });
       saveStore();
       els.wishlistForm.reset();
@@ -1985,6 +2043,8 @@
       if (!removeBtn) return;
       const id = removeBtn.getAttribute("data-custom-remove");
       state.store.wishlist = state.store.wishlist.filter((w) => w.id !== id);
+      if (!state.store.deletedWishlist) state.store.deletedWishlist = {};
+      state.store.deletedWishlist[id] = stampNow();
       saveStore();
       renderAll();
     });
@@ -2057,7 +2117,11 @@
       true
     );
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState !== "visible" || !sync.token) return;
+      if (!sync.token) return;
+      if (document.visibilityState === "hidden") {
+        if (sync.dirty) pullIfConfigured({ toastUser: false });
+        return;
+      }
       const last = parseTime(sync.lastSyncedAt);
       if (last && Date.now() - last < SYNC_PULL_GAP_MS) return;
       pullIfConfigured({ toastUser: false });
