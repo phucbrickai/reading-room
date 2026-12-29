@@ -39,6 +39,51 @@
   };
   const PLAN_DEFAULT_EXPANDED = ["Q1"];
   const SHELF_DEFAULT_EXPANDED = ["STUDY", "SLOW"];
+  const HORRIBLE_ROAD_ORDER = [
+    "hs-01", "hs-06", "hs-09", "hs-02", "hs-05", "hs-23", "hs-08",
+    "hs-03", "hs-16", "hs-12", "hs-22", "hs-27", "hs-26",
+    "hs-04", "hs-07", "hs-11", "hs-13", "hs-21", "hs-25", "hs-15",
+    "hs-10", "hs-18", "hs-19",
+    "hs-17", "hs-28", "hs-24", "hs-14", "hs-20", "hs-30", "hs-29",
+  ];
+  const HORRIBLE_ROAD_REASON = {
+    "hs-01": "Mở đầu bằng cơ thể, chủ đề dễ vào nhất.",
+    "hs-06": "Đi tiếp từ cơ thể sang chuyện ăn uống.",
+    "hs-09": "Sau cơ thể là bộ não và giác quan.",
+    "hs-02": "Bước sang thiên nhiên qua những loài nhỏ.",
+    "hs-05": "Mở rộng từ côn trùng ra thế giới hoang dã.",
+    "hs-23": "Tiếp tục mạch động vật với những loài dữ.",
+    "hs-08": "Khép cụm sự sống bằng cây cối.",
+    "hs-03": "Chuyển từ sự sống sang hóa học.",
+    "hs-16": "Hóa học dẫn tới thế giới vi sinh.",
+    "hs-12": "Vi sinh nối sang bệnh dịch.",
+    "hs-22": "Sau bệnh dịch là chất độc.",
+    "hs-27": "Khép cụm sức khỏe bằng thuốc và mổ xẻ.",
+    "hs-26": "Từ sức khỏe nhìn ra môi trường.",
+    "hs-04": "Bắt đầu vật lý bằng lực quen thuộc.",
+    "hs-07": "Lực dẫn sang âm thanh.",
+    "hs-11": "Sau âm thanh là ánh sáng.",
+    "hs-13": "Ánh sáng nối sang điện.",
+    "hs-21": "Điện và lực gặp nhau ở chuyện bay.",
+    "hs-25": "Những phát minh gom lại các ý trước.",
+    "hs-15": "Nhìn lại khoa học qua chuyện các nhà khoa học.",
+    "hs-10": "Quay lại sự sống ở tầng tiến hóa.",
+    "hs-18": "Tiến hóa mở sang câu hỏi thời gian.",
+    "hs-19": "Khép năm bằng không gian và các vì sao.",
+    "hs-17": "Đọc thêm về cơ thể khi đã có nền.",
+    "hs-28": "Nhìn lại chính mình sau cụm cơ thể.",
+    "hs-24": "Bổ sung mạch thuốc men.",
+    "hs-14": "Nối tiếp vật lý bằng năng lượng.",
+    "hs-20": "Thử tay sau khi đã đọc các chủ đề chính.",
+    "hs-30": "Ôn lại nhiều chủ đề trong một cuốn.",
+    "hs-29": "Vẽ lại những gì đã đọc cho vui.",
+  };
+  const HORRIBLE_ROAD_GROUPS = [
+    { id: "Q1", label: "Q1 2027", detail: "Khởi động nhẹ" },
+    { id: "Q2", label: "Q2 2027", detail: "Đi tiếp mạch đọc" },
+    { id: "Q3", label: "Q3 2027", detail: "Mở rộng chủ đề" },
+    { id: "Q4", label: "Q4 2027", detail: "Khép năm thong thả" },
+  ];
 
   const state = {
     plan: null,
@@ -51,6 +96,8 @@
     shelfFilters: { status: "all", q: "" },
     shelfExpanded: new Set(SHELF_DEFAULT_EXPANDED),
     horribleFilters: { series: "all", vn: "all", kind: "all", status: "all", q: "" },
+    horribleView: "roadmap",
+    horribleRoadExpanded: new Set(["Q1"]),
   };
 
   const els = {
@@ -73,6 +120,8 @@
     horribleScores: document.getElementById("horrible-scores"),
     horribleList: document.getElementById("horrible-list"),
     horribleSearch: document.getElementById("horrible-search"),
+    horribleRoadmap: document.getElementById("horrible-roadmap"),
+    horribleCollection: document.getElementById("horrible-collection"),
     customList: document.getElementById("custom-list"),
     wishlistForm: document.getElementById("wishlist-form"),
     coverModal: document.getElementById("cover-modal"),
@@ -912,7 +961,107 @@
     `;
   }
 
+  function horribleRoadOwned(book) {
+    return horribleOwnedStatus(horribleStatus(book));
+  }
+
+  function horribleRoadBooks() {
+    const rank = new Map(HORRIBLE_ROAD_ORDER.map((id, index) => [id, index]));
+    return state.horrible.books
+      .filter((book) => book.series === "hs" && book.kind === "main" && rank.has(book.id))
+      .sort((a, b) => {
+        const owned = Number(horribleRoadOwned(b)) - Number(horribleRoadOwned(a));
+        if (owned) return owned;
+        const vn = Number(hasVn(b)) - Number(hasVn(a));
+        if (vn) return vn;
+        return rank.get(a.id) - rank.get(b.id);
+      });
+  }
+
+  function horribleRoadRow(book, order) {
+    const status = horribleStatus(book);
+    const primary = hasVn(book) ? book.titleVn : book.titleEn;
+    const reason = HORRIBLE_ROAD_REASON[book.id] || "";
+    const cover = book.cover
+      ? `<button type="button" class="sprite-cover road-cover" style="${spriteStyle(book.cover)}" data-open-cover="horrible" data-id="${book.id}" aria-label="Xem bìa ${escapeHtml(primary)}"></button>`
+      : `<div class="cover-fallback road-cover">HS</div>`;
+    return `
+      <article class="plan-row" data-horrible-road-id="${book.id}">
+        <div class="plan-row-main">
+          <span class="plan-step">#${order}</span>
+          ${cover}
+          <div class="plan-row-copy">
+            <h3>${escapeHtml(primary)}${hasVn(book) ? ` <span class="badge badge-vn road-badge">Bản dịch VN</span>` : ""}</h3>
+            <p class="plan-row-meta">${escapeHtml(reason)}</p>
+          </div>
+          <div class="plan-row-controls">
+            <div class="dd" data-dd="horrible-road-${book.id}">
+              <button type="button" class="btn btn-outline dd-trigger${statusTriggerClass(status)}" aria-haspopup="listbox" aria-expanded="false">${HORRIBLE_STATUSES.find((s) => s.id === status).label}</button>
+              <div class="dd-menu" hidden role="listbox"></div>
+            </div>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderHorribleRoadmap() {
+    const books = horribleRoadBooks();
+    const size = Math.ceil(books.length / HORRIBLE_ROAD_GROUPS.length) || 1;
+    els.horribleRoadmap.innerHTML = HORRIBLE_ROAD_GROUPS.map((group, groupIndex) => {
+      const items = books.slice(groupIndex * size, groupIndex * size + size);
+      if (!items.length) return "";
+      const done = items.filter((book) => horribleStatus(book) === "read").length;
+      const open = state.horribleRoadExpanded.has(group.id);
+      const start = groupIndex * size;
+      return `
+        <section class="plan-group${open ? " is-open" : ""}" data-horrible-road-group="${group.id}">
+          <button type="button" class="plan-group-toggle" data-horrible-road-toggle="${group.id}" aria-expanded="${open}">
+            <span class="plan-chevron" aria-hidden="true"></span>
+            <span class="plan-group-title"><strong>${escapeHtml(group.label)}</strong> · ${escapeHtml(group.detail)}</span>
+            <span class="plan-group-count">${done} / ${items.length} đã đọc</span>
+          </button>
+          <div class="plan-group-body">
+            <div class="plan-rows">${items.map((book, index) => horribleRoadRow(book, start + index + 1)).join("")}</div>
+          </div>
+        </section>
+      `;
+    }).join("");
+    books.forEach((book) => {
+      mountDropdown(`horrible-road-${book.id}`, {
+        labelPrefix: "",
+        value: horribleStatus(book),
+        options: HORRIBLE_STATUSES.map((s) => ({ value: s.id, label: s.label })),
+        onChange: (value) => setHorribleStatus(book.id, value),
+        compact: true,
+      });
+    });
+  }
+
+  function setHorribleView(view) {
+    state.horribleView = view === "collection" ? "collection" : "roadmap";
+    document.querySelectorAll("[data-horrible-view]").forEach((btn) => {
+      const active = btn.getAttribute("data-horrible-view") === state.horribleView;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    els.horribleRoadmap.hidden = state.horribleView !== "roadmap";
+    els.horribleCollection.hidden = state.horribleView !== "collection";
+    renderHorrible();
+  }
+
   function renderHorrible() {
+    document.querySelectorAll("[data-horrible-view]").forEach((btn) => {
+      const active = btn.getAttribute("data-horrible-view") === state.horribleView;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    els.horribleRoadmap.hidden = state.horribleView !== "roadmap";
+    els.horribleCollection.hidden = state.horribleView !== "collection";
+    if (state.horribleView === "roadmap") {
+      renderHorribleRoadmap();
+      return;
+    }
     const counts = horribleCounts();
     const tiles = [
       { id: "vn", label: "Có bản dịch VN", value: counts.vn, filter: "vn" },
@@ -2012,6 +2161,21 @@
       renderHorrible();
     });
     els.horribleList.addEventListener("click", (event) => {
+      const cover = event.target.closest("[data-open-cover]");
+      if (cover) openCover("horrible", cover.getAttribute("data-id"));
+    });
+    document.querySelectorAll("[data-horrible-view]").forEach((btn) => {
+      btn.addEventListener("click", () => setHorribleView(btn.getAttribute("data-horrible-view")));
+    });
+    els.horribleRoadmap.addEventListener("click", (event) => {
+      const groupToggle = event.target.closest("[data-horrible-road-toggle]");
+      if (groupToggle) {
+        const id = groupToggle.getAttribute("data-horrible-road-toggle");
+        if (state.horribleRoadExpanded.has(id)) state.horribleRoadExpanded.delete(id);
+        else state.horribleRoadExpanded.add(id);
+        renderHorribleRoadmap();
+        return;
+      }
       const cover = event.target.closest("[data-open-cover]");
       if (cover) openCover("horrible", cover.getAttribute("data-id"));
     });

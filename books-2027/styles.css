@@ -370,6 +370,42 @@ button.score-card { width: 100%; }
 }
 .done-date { color: var(--up); font-weight: 500; }
 
+.subtabs {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 14px;
+}
+#horrible-roadmap[hidden],
+#horrible-collection[hidden] {
+  display: none;
+}
+.subtab {
+  border: 0;
+  background: none;
+  padding: 8px 0 10px;
+  min-height: 44px;
+  font-weight: 500;
+  color: var(--fg);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.subtab.is-active {
+  color: var(--pri);
+  border-bottom-color: var(--pri);
+}
+.road-cover,
+.plan-row .road-cover {
+  width: 44px;
+  height: 64px;
+  flex: 0 0 44px;
+  border-radius: 4px;
+}
+.road-badge {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
 .plan-groups {
   display: grid;
   gap: 12px;
