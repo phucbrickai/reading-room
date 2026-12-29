@@ -158,7 +158,7 @@
   };
 
   function emptyStore() {
-    return { version: 1, updatedAt: "", home: {}, horrible: {}, wishlist: [], deletedWishlist: {} };
+    return { version: 1, updatedAt: "", home: {}, horrible: {}, wishlist: [], deletedWishlist: {}, migrations: {} };
   }
 
   function stampNow() {
@@ -304,6 +304,11 @@
         if (typeof stamp === "string" && stamp) next.deletedWishlist[id] = stamp;
       });
     }
+    if (parsed.migrations && typeof parsed.migrations === "object") {
+      Object.entries(parsed.migrations).forEach(([key, stamp]) => {
+        if (typeof stamp === "string" && stamp) next.migrations[key] = stamp;
+      });
+    }
     if (typeof parsed.updatedAt === "string") next.updatedAt = parsed.updatedAt;
     return next;
   }
@@ -326,6 +331,7 @@
       horrible: persistHorrible(),
       wishlist: state.store.wishlist,
       deletedWishlist: state.store.deletedWishlist || {},
+      migrations: state.store.migrations || {},
     };
   }
 
@@ -356,6 +362,27 @@
     const stored = normalizeHorribleValue(state.store.horrible[book.id]);
     if (stored) return stored;
     return { status: book.defaultOwned ? "owned" : "need", completedAt: "" };
+  }
+
+  function maybeMigrateHsOwned() {
+    if (!state.horrible || !state.store) return false;
+    if (!state.store.migrations) state.store.migrations = {};
+    if (state.store.migrations.hsVnOwned) return false;
+    const stamp = stampNow();
+    state.horrible.books.forEach((book) => {
+      if (book.series !== "hs" || !hasVn(book) || book.id === "hs-21") return;
+      const rec = normalizeHorribleValue(state.store.horrible[book.id]);
+      if (!rec || rec.status !== "need") return;
+      state.store.horrible[book.id] = persistHorribleValue({
+        status: "owned",
+        completedAt: "",
+        updatedAt: stamp,
+      });
+    });
+    state.store.migrations.hsVnOwned = stamp;
+    saveStore();
+    if (state.plan && state.horrible) renderAll();
+    return true;
   }
 
   function horribleStatus(book) {
@@ -1650,7 +1677,16 @@
     };
     local.wishlist.forEach(consider);
     remote.wishlist.forEach(consider);
+    next.migrations = mergeMigrations(local.migrations, remote.migrations);
     next.updatedAt = localNewer ? local.updatedAt || remote.updatedAt || "" : remote.updatedAt || local.updatedAt || "";
+    return next;
+  }
+
+  function mergeMigrations(localMigrations, remoteMigrations) {
+    const next = { ...(remoteMigrations || {}) };
+    Object.entries(localMigrations || {}).forEach(([key, stamp]) => {
+      if (!next[key] || parseTime(stamp) < parseTime(next[key])) next[key] = stamp;
+    });
     return next;
   }
 
@@ -1665,6 +1701,7 @@
       horrible: persistHorribleFrom(normalized),
       wishlist: normalized.wishlist,
       deletedWishlist: normalized.deletedWishlist,
+      migrations: normalized.migrations,
     });
   }
 
@@ -1807,6 +1844,7 @@
         }
       }
       if (!sync.gistId && options.createIfMissing) {
+        maybeMigrateHsOwned();
         await createSecretGist();
         markSynced();
         updateSyncUi();
@@ -1819,6 +1857,7 @@
       }
       persistSyncConfig();
       await pullMergePush();
+      maybeMigrateHsOwned();
       markSynced();
       if (sync.dirty) scheduleSyncPush();
       updateSyncUi();
@@ -1960,6 +1999,7 @@
       horrible: persistHorrible(),
       wishlist: state.store.wishlist,
       deletedWishlist: state.store.deletedWishlist || {},
+      migrations: state.store.migrations || {},
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -2281,7 +2321,13 @@
       bindEvents();
       setTab("home");
       renderAll();
-      if (sync.token) pullIfConfigured({ toastUser: false });
+      if (sync.token) {
+        pullIfConfigured({ toastUser: false }).then(() => {
+          if (sync.status !== "error") maybeMigrateHsOwned();
+        });
+      } else {
+        maybeMigrateHsOwned();
+      }
     } catch (err) {
       console.error(err);
       els.homeReadList.innerHTML = `<div class="empty">Không tải được dữ liệu. Anh mở trang qua máy chủ tĩnh hoặc GitHub Pages giúp mình nhé.</div>`;

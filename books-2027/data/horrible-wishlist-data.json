@@ -16,7 +16,29 @@
     "tk-03",
     "tk-11",
     "tk-14",
-    "tk-17"
+    "tk-17",
+    "hs-01",
+    "hs-02",
+    "hs-03",
+    "hs-04",
+    "hs-05",
+    "hs-06",
+    "hs-07",
+    "hs-08",
+    "hs-09",
+    "hs-10",
+    "hs-11",
+    "hs-12",
+    "hs-13",
+    "hs-15",
+    "hs-16",
+    "hs-18",
+    "hs-19",
+    "hs-22",
+    "hs-23",
+    "hs-25",
+    "hs-26",
+    "hs-27"
   ],
   "series": [
     {
@@ -148,7 +170,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 0,
@@ -172,7 +194,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 1,
@@ -196,7 +218,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 2,
@@ -220,7 +242,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 3,
@@ -244,7 +266,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 4,
@@ -268,7 +290,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 5,
@@ -292,7 +314,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 0,
@@ -316,7 +338,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 1,
@@ -340,7 +362,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 2,
@@ -364,7 +386,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 3,
@@ -388,7 +410,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 4,
@@ -412,7 +434,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 5,
@@ -436,7 +458,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 0,
@@ -484,7 +506,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 2,
@@ -508,7 +530,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 3,
@@ -556,7 +578,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 5,
@@ -580,7 +602,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 0,
@@ -652,7 +674,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 3,
@@ -676,7 +698,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 4,
@@ -724,7 +746,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 0,
@@ -748,7 +770,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 1,
@@ -772,7 +794,7 @@
       "note": null,
       "vnStatus": "vn",
       "vnStatusLabel": "Đã có bản tiếng Việt",
-      "defaultOwned": false,
+      "defaultOwned": true,
       "cover": {
         "sprite": "covers-hs.jpg",
         "col": 2,
