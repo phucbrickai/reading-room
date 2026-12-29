@@ -414,6 +414,9 @@ button.score-card { width: 100%; }
 .road-list .plan-row:first-child {
   border-top: 0;
 }
+.road-list .empty {
+  border: 0;
+}
 
 .plan-groups {
   display: grid;
