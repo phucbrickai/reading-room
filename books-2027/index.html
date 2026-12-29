@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
   <a class="skip-link" href="#main">Bỏ qua đến nội dung</a>
@@ -120,6 +120,11 @@
           <button type="button" class="subtab" data-horrible-view="collection" role="tab" aria-selected="false">Bộ sưu tập</button>
         </div>
 
+        <div class="subtabs road-series" id="horrible-road-series" role="tablist" aria-label="Lộ trình đọc">
+          <button type="button" class="subtab is-active" data-road-series="hs" role="tab" aria-selected="true">Khoa học</button>
+          <button type="button" class="subtab" data-road-series="hh" role="tab" aria-selected="false">Lịch sử</button>
+        </div>
+
         <div id="horrible-roadmap" class="road-list"></div>
 
         <div id="horrible-collection">
@@ -227,6 +232,6 @@
   </div>
 
   <div class="toast" id="toast" hidden role="status"></div>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

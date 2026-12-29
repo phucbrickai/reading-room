@@ -39,44 +39,91 @@
   };
   const PLAN_DEFAULT_EXPANDED = ["Q1"];
   const SHELF_DEFAULT_EXPANDED = ["STUDY", "SLOW"];
-  const HORRIBLE_ROAD_ORDER = [
-    "hs-01", "hs-06", "hs-09", "hs-02", "hs-05", "hs-23", "hs-08",
-    "hs-03", "hs-16", "hs-12", "hs-22", "hs-27", "hs-26",
-    "hs-04", "hs-07", "hs-11", "hs-13", "hs-21", "hs-25", "hs-15",
-    "hs-10", "hs-18", "hs-19",
-    "hs-17", "hs-28", "hs-24", "hs-14", "hs-20", "hs-30", "hs-29",
+  const HORRIBLE_ROAD_CLUSTERS = [
+    { id: "body", label: "Cơ thể người", ids: ["hs-01", "hs-06", "hs-09", "hs-17", "hs-28"] },
+    { id: "microbe", label: "Vi sinh vật và bệnh tật", ids: ["hs-16", "hs-12", "hs-22", "hs-27", "hs-24"] },
+    { id: "nature", label: "Thế giới tự nhiên", ids: ["hs-02", "hs-05", "hs-23", "hs-08", "hs-10", "hs-26"] },
+    { id: "chem", label: "Hóa học", ids: ["hs-03"] },
+    { id: "physics", label: "Vật lý", ids: ["hs-04", "hs-07", "hs-11", "hs-13", "hs-14"] },
+    { id: "flight", label: "Bay và phát minh", ids: ["hs-21", "hs-25", "hs-15"] },
+    { id: "space", label: "Thời gian và vũ trụ", ids: ["hs-18", "hs-19"] },
+    { id: "extra", label: "Thí nghiệm và đọc thêm", ids: ["hs-20", "hs-30", "hs-29"] },
   ];
   const HORRIBLE_ROAD_REASON = {
-    "hs-01": "Mở màn bằng xương, máu và những chuyện cơ thể khó quên.",
-    "hs-06": "Ăn xong rồi thì đi theo đường tiêu hóa cho đã.",
-    "hs-09": "Bộ não lên sóng sau khi cơ thể đã quen mặt.",
-    "hs-02": "Ra vườn gặp hội côn trùng không dễ thương chút nào.",
-    "hs-05": "Thiên nhiên ngoài kia cũng biết cắn trả.",
-    "hs-23": "Gặp thú dữ sau khi đã quen chuyện sinh tồn.",
-    "hs-08": "Cây cối hiền lành? Cuốn này bảo không.",
-    "hs-03": "Đổi gió sang hóa học, có nổ và có mùi.",
-    "hs-16": "Hóa học mở cửa cho đám vi sinh tí hon.",
+    "hs-01": "Mở cụm cơ thể bằng xương, máu và những chuyện khó quên.",
+    "hs-06": "Đi tiếp trong cùng cụm, theo đường tiêu hóa cho đã.",
+    "hs-09": "Khép phần cơ thể đang có bằng bộ não và giác quan.",
+    "hs-17": "Cẩm nang cơ thể chưa có bản Việt, để cuối cụm này.",
+    "hs-28": "Nhìn lại chính mình, vẫn thuộc cụm cơ thể.",
+    "hs-16": "Mở cụm bệnh tật bằng đám vi sinh tí hon.",
     "hs-12": "Vi trùng kéo theo dịch bệnh và chuyện phòng thân.",
-    "hs-22": "Độc dược bước vào sau khi bệnh tật đã rõ mặt.",
-    "hs-27": "Thuốc men và mổ xẻ, vừa ghê vừa cuốn.",
-    "hs-26": "Sức khỏe xong thì nhìn ra thế giới đang bị xả rác.",
-    "hs-04": "Vật lý vào cuộc bằng những lực kéo đẩy quen thuộc.",
-    "hs-07": "Lực vừa hiểu thì tới lượt âm thanh làm ầm.",
-    "hs-11": "Âm thanh xong thì bật đèn, ánh sáng cũng kỳ.",
+    "hs-22": "Độc dược nằm ngay cạnh chuyện bệnh tật.",
+    "hs-27": "Thuốc men và mổ xẻ khép cụm đang có trên kệ.",
+    "hs-24": "Thuốc men bản gốc, chưa có bản Việt, để cuối cụm.",
+    "hs-02": "Mở thế giới tự nhiên bằng hội côn trùng.",
+    "hs-05": "Từ côn trùng bước ra thiên nhiên hoang dã.",
+    "hs-23": "Thiên nhiên tiếp theo là những loài thú dữ.",
+    "hs-08": "Cây cối cũng thuộc cụm tự nhiên, và không hiền.",
+    "hs-10": "Tiến hóa giải thích vì sao sự sống thành ra thế này.",
+    "hs-26": "Khép cụm tự nhiên bằng chuyện thế giới bị xả rác.",
+    "hs-03": "Cụm hóa học chỉ một cuốn, nhưng nổ và có mùi.",
+    "hs-04": "Mở cụm vật lý bằng những lực kéo đẩy quen thuộc.",
+    "hs-07": "Sau lực là âm thanh, vẫn cùng một cụm.",
+    "hs-11": "Âm thanh xong thì tới ánh sáng.",
     "hs-13": "Ánh sáng dẫn sang điện, nhớ đừng chạm tay ướt.",
-    "hs-21": "Điện và lực gặp nhau trên đường đánh chiếm bầu trời.",
-    "hs-25": "Phát minh gom lại những ý vừa đọc cho đã.",
-    "hs-15": "Nghe chuyện các nhà khoa học từng chịu trận.",
-    "hs-10": "Quay lại sự sống, lần này là chuyện tiến hóa.",
-    "hs-18": "Tiến hóa xong thì hỏi tiếp: thời gian là gì?",
-    "hs-19": "Để dành không gian và người ngoài hành tinh cho đoạn kết.",
-    "hs-17": "Cẩm nang cơ thể, đọc thêm khi đã có nền.",
-    "hs-28": "Nhìn lại chính mình sau cả một vòng khoa học.",
-    "hs-24": "Thuốc men bản gốc, dành cho ai muốn đào sâu.",
-    "hs-14": "Năng lượng nối tiếp mạch vật lý phía trước.",
-    "hs-20": "Thí nghiệm bẩn vui, làm sau khi đã đọc lý thuyết.",
-    "hs-30": "Một ngôi nhà gom nhiều chủ đề để đọc lại cho vui.",
-    "hs-29": "Vẽ lại những gì đã đọc, kết thúc bằng tay.",
+    "hs-14": "Năng lượng khép cụm vật lý, chưa có bản Việt.",
+    "hs-21": "Bay là cuốn chưa có trên kệ, nên đứng cuối cụm này.",
+    "hs-25": "Phát minh mở cụm bay và phát minh vì đã có sẵn.",
+    "hs-15": "Chuyện các nhà khoa học đi cùng phát minh.",
+    "hs-18": "Mở cụm cuối bằng câu hỏi thời gian là gì.",
+    "hs-19": "Khép lộ trình bằng không gian và người ngoài hành tinh.",
+    "hs-20": "Thí nghiệm bẩn vui, chưa có bản Việt.",
+    "hs-30": "Ngôi nhà gom nhiều chủ đề để đọc thêm.",
+    "hs-29": "Vẽ lại những gì đã đọc, để cuối danh sách.",
+  };
+  const HISTORIES_ROAD_CLUSTERS = [
+    { id: "stone", label: "Thời kỳ đồ đá", ids: ["hh-16"] },
+    { id: "egypt", label: "Ai Cập", ids: ["hh-02", "hh-10"] },
+    { id: "greece", label: "Hy Lạp", ids: ["hh-07"] },
+    { id: "celt", label: "Người Celt", ids: ["hh-11"] },
+    { id: "rome", label: "La Mã", ids: ["hh-03", "hh-22"] },
+    { id: "saxon", label: "Saxon", ids: ["hh-18"] },
+    { id: "viking", label: "Viking", ids: ["hh-04"] },
+    { id: "norman", label: "Norman", ids: ["hh-20"] },
+    { id: "medieval", label: "Trung cổ", ids: ["hh-08"] },
+    { id: "americas", label: "Aztec và Inca", ids: ["hh-12", "hh-19"] },
+    { id: "tudor", label: "Tudor", ids: ["hh-01", "hh-13"] },
+    { id: "stuart", label: "Stuart", ids: ["hh-09"] },
+    { id: "georgian", label: "Georgian", ids: ["hh-15"] },
+    { id: "victorian", label: "Victoria", ids: ["hh-05", "hh-23"] },
+    { id: "empire", label: "Đế quốc Anh", ids: ["hh-21"] },
+    { id: "ww1", label: "Thế chiến thứ nhất", ids: ["hh-14"] },
+    { id: "ww2", label: "Thế chiến thứ hai", ids: ["hh-17", "hh-06"] },
+  ];
+  const HISTORIES_ROAD_REASON = {
+    "hh-16": "Mở lịch sử từ thời đồ đá, đang đọc dở.",
+    "hh-02": "Sang Ai Cập bằng bản tiếng Việt có xác ướp.",
+    "hh-10": "Awful Egyptians chưa có bản Việt, để cuối cụm Ai Cập.",
+    "hh-07": "Hy Lạp tới sau Ai Cập, vẫn còn bản dịch.",
+    "hh-11": "Người Celt đứng giữa Hy Lạp và La Mã.",
+    "hh-03": "La Mã mở bằng bản tiếng Việt đang có.",
+    "hh-22": "Ruthless Romans chưa có bản Việt, để cuối cụm La Mã.",
+    "hh-18": "Saxon nối tiếp sau khi La Mã rút đi.",
+    "hh-04": "Viking tới bằng bản tiếng Việt.",
+    "hh-20": "Norman khép giai đoạn đổ bộ nước Anh.",
+    "hh-08": "Trung cổ gom lại bằng bản tiếng Việt.",
+    "hh-12": "Aztec mở cụm châu Mỹ.",
+    "hh-19": "Inca đi ngay sau Aztec.",
+    "hh-01": "Tudor bắt đầu bằng Terrible Tudors.",
+    "hh-13": "Terrifying Tudors đọc tiếp trong cùng thời.",
+    "hh-09": "Stuart nối ngay sau Tudor.",
+    "hh-15": "Georgian đứng trước thời Victoria.",
+    "hh-05": "Victoria mở bằng Vile Victorians.",
+    "hh-23": "Villainous Victorians đọc tiếp cùng thời.",
+    "hh-21": "Đế quốc Anh gom chuyện thuộc địa.",
+    "hh-14": "Thế chiến thứ nhất mở phần chiến tranh hiện đại.",
+    "hh-17": "Thế chiến thứ hai bắt đầu bằng cuốn chính.",
+    "hh-06": "Blitzed Brits khép lộ trình lịch sử.",
   };
 
   const state = {
@@ -91,6 +138,7 @@
     shelfExpanded: new Set(SHELF_DEFAULT_EXPANDED),
     horribleFilters: { series: "all", vn: "all", kind: "all", status: "all", q: "" },
     horribleView: "roadmap",
+    horribleRoadSeries: "hs",
   };
 
   const els = {
@@ -114,6 +162,7 @@
     horribleList: document.getElementById("horrible-list"),
     horribleSearch: document.getElementById("horrible-search"),
     horribleRoadmap: document.getElementById("horrible-roadmap"),
+    horribleRoadSeries: document.getElementById("horrible-road-series"),
     horribleCollection: document.getElementById("horrible-collection"),
     customList: document.getElementById("custom-list"),
     wishlistForm: document.getElementById("wishlist-form"),
@@ -383,6 +432,34 @@
     saveStore();
     if (state.plan && state.horrible) renderAll();
     return true;
+  }
+
+  function maybeMigrateStoneAgeReading() {
+    if (!state.horrible || !state.store) return false;
+    if (!state.store.migrations) state.store.migrations = {};
+    if (state.store.migrations.hhStoneAgeReading) return false;
+    const book = state.horrible.books.find((item) => item.id === "hh-16");
+    const stamp = stampNow();
+    if (book) {
+      const rec = horribleRecord(book);
+      if (rec.status !== "read") {
+        state.store.horrible[book.id] = persistHorribleValue({
+          status: "reading",
+          completedAt: "",
+          updatedAt: stamp,
+        });
+      }
+    }
+    state.store.migrations.hhStoneAgeReading = stamp;
+    saveStore();
+    if (state.plan && state.horrible) renderAll();
+    return true;
+  }
+
+  function runStoreMigrations() {
+    const owned = maybeMigrateHsOwned();
+    const reading = maybeMigrateStoneAgeReading();
+    return owned || reading;
   }
 
   function horribleStatus(book) {
@@ -985,26 +1062,29 @@
     return horribleOwnedStatus(horribleStatus(book));
   }
 
-  function horribleRoadBooks() {
-    const rank = new Map(HORRIBLE_ROAD_ORDER.map((id, index) => [id, index]));
-    return state.horrible.books
-      .filter((book) => book.series === "hs" && book.kind === "main" && rank.has(book.id))
-      .sort((a, b) => {
+  function horribleRoadClusters() {
+    const source = state.horribleRoadSeries === "hh" ? HISTORIES_ROAD_CLUSTERS : HORRIBLE_ROAD_CLUSTERS;
+    const byId = new Map(state.horrible.books.map((book) => [book.id, book]));
+    return source.map((cluster) => {
+      const books = cluster.ids.map((id) => byId.get(id)).filter(Boolean);
+      books.sort((a, b) => {
         const owned = Number(horribleRoadOwned(b)) - Number(horribleRoadOwned(a));
         if (owned) return owned;
         const vn = Number(hasVn(b)) - Number(hasVn(a));
         if (vn) return vn;
-        return rank.get(a.id) - rank.get(b.id);
+        return cluster.ids.indexOf(a.id) - cluster.ids.indexOf(b.id);
       });
+      return { ...cluster, books };
+    }).filter((cluster) => cluster.books.length);
   }
 
   function horribleRoadRow(book, order) {
     const status = horribleStatus(book);
     const primary = hasVn(book) ? book.titleVn : book.titleEn;
-    const reason = HORRIBLE_ROAD_REASON[book.id] || "";
+    const reason = (state.horribleRoadSeries === "hh" ? HISTORIES_ROAD_REASON : HORRIBLE_ROAD_REASON)[book.id] || "";
     const cover = book.cover
       ? `<button type="button" class="sprite-cover road-cover" style="${spriteStyle(book.cover)}" data-open-cover="horrible" data-id="${book.id}" aria-label="Xem bìa ${escapeHtml(primary)}"></button>`
-      : `<div class="cover-fallback road-cover">HS</div>`;
+      : `<div class="cover-fallback road-cover">${state.horribleRoadSeries === "hh" ? "HH" : "HS"}</div>`;
     return `
       <article class="plan-row" data-horrible-road-id="${book.id}">
         <div class="plan-row-main">
@@ -1026,8 +1106,15 @@
   }
 
   function renderHorribleRoadmap() {
-    const books = horribleRoadBooks();
-    els.horribleRoadmap.innerHTML = `<div class="plan-rows">${books.map((book, index) => horribleRoadRow(book, index + 1)).join("")}</div>`;
+    const clusters = horribleRoadClusters();
+    const books = clusters.flatMap((cluster) => cluster.books);
+    let order = 0;
+    els.horribleRoadmap.innerHTML = clusters
+      .map((cluster) => {
+        const rows = cluster.books.map((book) => horribleRoadRow(book, ++order)).join("");
+        return `<section class="road-cluster"><p class="road-topic">${escapeHtml(cluster.label)}</p><div class="plan-rows">${rows}</div></section>`;
+      })
+      .join("");
     books.forEach((book) => {
       mountDropdown(`horrible-road-${book.id}`, {
         labelPrefix: "",
@@ -1048,6 +1135,7 @@
     });
     els.horribleRoadmap.hidden = state.horribleView !== "roadmap";
     els.horribleCollection.hidden = state.horribleView !== "collection";
+    if (els.horribleRoadSeries) els.horribleRoadSeries.hidden = state.horribleView !== "roadmap";
     renderHorrible();
   }
 
@@ -1059,6 +1147,14 @@
     });
     els.horribleRoadmap.hidden = state.horribleView !== "roadmap";
     els.horribleCollection.hidden = state.horribleView !== "collection";
+    if (els.horribleRoadSeries) {
+      els.horribleRoadSeries.hidden = state.horribleView !== "roadmap";
+      els.horribleRoadSeries.querySelectorAll("[data-road-series]").forEach((btn) => {
+        const active = btn.getAttribute("data-road-series") === state.horribleRoadSeries;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+    }
     if (state.horribleView === "roadmap") {
       renderHorribleRoadmap();
       return;
@@ -1844,7 +1940,7 @@
         }
       }
       if (!sync.gistId && options.createIfMissing) {
-        maybeMigrateHsOwned();
+        runStoreMigrations();
         await createSecretGist();
         markSynced();
         updateSyncUi();
@@ -1857,7 +1953,7 @@
       }
       persistSyncConfig();
       await pullMergePush();
-      maybeMigrateHsOwned();
+      runStoreMigrations();
       markSynced();
       if (sync.dirty) scheduleSyncPush();
       updateSyncUi();
@@ -2181,6 +2277,12 @@
     document.querySelectorAll("[data-horrible-view]").forEach((btn) => {
       btn.addEventListener("click", () => setHorribleView(btn.getAttribute("data-horrible-view")));
     });
+    document.querySelectorAll("[data-road-series]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.horribleRoadSeries = btn.getAttribute("data-road-series") === "hh" ? "hh" : "hs";
+        renderHorrible();
+      });
+    });
     els.horribleRoadmap.addEventListener("click", (event) => {
       const cover = event.target.closest("[data-open-cover]");
       if (cover) openCover("horrible", cover.getAttribute("data-id"));
@@ -2323,10 +2425,10 @@
       renderAll();
       if (sync.token) {
         pullIfConfigured({ toastUser: false }).then(() => {
-          if (sync.status !== "error") maybeMigrateHsOwned();
+          if (sync.status !== "error") runStoreMigrations();
         });
       } else {
-        maybeMigrateHsOwned();
+        runStoreMigrations();
       }
     } catch (err) {
       console.error(err);
