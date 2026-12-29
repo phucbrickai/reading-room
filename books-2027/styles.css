@@ -405,6 +405,15 @@ button.score-card { width: 100%; }
   margin-left: 6px;
   vertical-align: middle;
 }
+.road-list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
+}
+.road-list .plan-row:first-child {
+  border-top: 0;
+}
 
 .plan-groups {
   display: grid;
