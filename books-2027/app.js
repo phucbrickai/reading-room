@@ -456,10 +456,33 @@
     return true;
   }
 
+  function maybeMigrateEgyptRead() {
+    if (!state.horrible || !state.store) return false;
+    if (!state.store.migrations) state.store.migrations = {};
+    if (state.store.migrations.hhEgyptRead) return false;
+    const book = state.horrible.books.find((item) => item.id === "hh-02");
+    const stamp = stampNow();
+    if (book) {
+      const rec = horribleRecord(book);
+      if (rec.status !== "read") {
+        state.store.horrible[book.id] = persistHorribleValue({
+          status: "read",
+          completedAt: todayStamp(),
+          updatedAt: stamp,
+        });
+      }
+    }
+    state.store.migrations.hhEgyptRead = stamp;
+    saveStore();
+    if (state.plan && state.horrible) renderAll();
+    return true;
+  }
+
   function runStoreMigrations() {
     const owned = maybeMigrateHsOwned();
     const reading = maybeMigrateStoneAgeReading();
-    return owned || reading;
+    const egypt = maybeMigrateEgyptRead();
+    return owned || reading || egypt;
   }
 
   function horribleStatus(book) {
