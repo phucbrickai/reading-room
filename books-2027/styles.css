@@ -377,12 +377,8 @@ button.score-card { width: 100%; }
   margin: 0 0 14px;
 }
 #horrible-roadmap[hidden],
-#horrible-collection[hidden],
-#horrible-road-series[hidden] {
+#horrible-collection[hidden] {
   display: none;
-}
-.road-series {
-  margin-top: -6px;
 }
 .subtab {
   border: 0;
@@ -415,17 +411,7 @@ button.score-card { width: 100%; }
   background: var(--bg);
   overflow: hidden;
 }
-.road-cluster + .road-cluster {
-  border-top: 1px solid var(--line);
-}
-.road-topic {
-  margin: 0;
-  padding: 12px 14px 2px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--fg);
-}
-.road-list .road-cluster:first-child .plan-row:first-child {
+.road-list .plan-row:first-child {
   border-top: 0;
 }
 

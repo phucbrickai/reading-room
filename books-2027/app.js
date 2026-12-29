@@ -39,91 +39,369 @@
   };
   const PLAN_DEFAULT_EXPANDED = ["Q1"];
   const SHELF_DEFAULT_EXPANDED = ["STUDY", "SLOW"];
-  const HORRIBLE_ROAD_CLUSTERS = [
-    { id: "body", label: "Cơ thể người", ids: ["hs-01", "hs-06", "hs-09", "hs-17", "hs-28"] },
-    { id: "microbe", label: "Vi sinh vật và bệnh tật", ids: ["hs-16", "hs-12", "hs-22", "hs-27", "hs-24"] },
-    { id: "nature", label: "Thế giới tự nhiên", ids: ["hs-02", "hs-05", "hs-23", "hs-08", "hs-10", "hs-26"] },
-    { id: "chem", label: "Hóa học", ids: ["hs-03"] },
-    { id: "physics", label: "Vật lý", ids: ["hs-04", "hs-07", "hs-11", "hs-13", "hs-14"] },
-    { id: "flight", label: "Bay và phát minh", ids: ["hs-21", "hs-25", "hs-15"] },
-    { id: "space", label: "Thời gian và vũ trụ", ids: ["hs-18", "hs-19"] },
-    { id: "extra", label: "Thí nghiệm và đọc thêm", ids: ["hs-20", "hs-30", "hs-29"] },
+  const HORRIBLE_ROAD_ORDER = [
+    "tk-11",
+    "tk-03",
+    "tk-14",
+    "hh-02",
+    "hh-16",
+    "hs-10",
+    "df-16",
+    "hs-01",
+    "hs-06",
+    "hs-09",
+    "hs-16",
+    "hs-12",
+    "hs-27",
+    "hs-22",
+    "hs-02",
+    "hs-05",
+    "hs-23",
+    "hs-08",
+    "hg-07",
+    "hg-01",
+    "hg-13",
+    "hg-11",
+    "hg-06",
+    "hg-12",
+    "hg-04",
+    "hg-09",
+    "hg-08",
+    "hg-03",
+    "hg-05",
+    "hg-02",
+    "hg-10",
+    "hs-26",
+    "hs-03",
+    "hs-04",
+    "hs-07",
+    "hs-11",
+    "hs-13",
+    "hs-25",
+    "df-10",
+    "df-15",
+    "hs-21",
+    "hs-15",
+    "df-03",
+    "hs-18",
+    "hs-19",
+    "df-06",
+    "tk-17",
+    "mm-05",
+    "mm-01",
+    "tk-nd",
+    "hh-07",
+    "df-20",
+    "hh-03",
+    "df-23",
+    "df-04",
+    "hh-04",
+    "hh-08",
+    "df-19",
+    "df-07",
+    "df-12",
+    "df-24",
+    "hh-s15",
+    "df-14",
+    "hh-10",
+    "hh-11",
+    "hh-22",
+    "df-18",
+    "df-21",
+    "hh-18",
+    "hh-20",
+    "hh-s05",
+    "hh-s21",
+    "df-11",
+    "hh-01",
+    "hh-13",
+    "df-02",
+    "df-09",
+    "hh-09",
+    "df-05",
+    "hh-15",
+    "hh-05",
+    "hh-23",
+    "hh-21",
+    "hh-s08",
+    "hh-12",
+    "hh-19",
+    "hh-14",
+    "hh-s22",
+    "hh-17",
+    "hh-06",
+    "hh-s19",
+    "df-17",
+    "hh-s03",
+    "df-01",
+    "hh-s13",
+    "hh-s18",
+    "hh-s02",
+    "hh-s01",
+    "hh-s11",
+    "hh-s16",
+    "hh-s17",
+    "hh-s20",
+    "hh-s04",
+    "hh-s14",
+    "hh-s06",
+    "hh-s07",
+    "hh-s12",
+    "hh-s10",
+    "hh-s09",
+    "hh-s23",
+    "hh-s24",
+    "hh-s25",
+    "hh-s26",
+    "hh-s27",
+    "hh-s28",
+    "hh-s29",
+    "df-08",
+    "df-13",
+    "df-22",
+    "tk-02",
+    "tk-04",
+    "tk-12",
+    "tk-05",
+    "tk-16",
+    "tk-06",
+    "tk-07",
+    "tk-13",
+    "tk-15",
+    "tk-01",
+    "tk-s05",
+    "tk-s01",
+    "tk-s03",
+    "tk-s02",
+    "tk-s04",
+    "tk-09",
+    "tk-10",
+    "tk-08",
+    "tk-20",
+    "tk-21",
+    "tk-18",
+    "tk-19",
+    "hs-17",
+    "hs-28",
+    "hs-s07",
+    "hs-s05",
+    "hs-s08",
+    "hs-s09",
+    "hs-24",
+    "hs-14",
+    "hs-s11",
+    "hg-s02",
+    "hs-20",
+    "hs-s02",
+    "hs-s06",
+    "hs-s10",
+    "hs-30",
+    "hs-29",
+    "hs-s03",
+    "hs-s04",
+    "hs-s01",
+    "hg-14",
+    "hg-s01",
+    "hg-s04",
+    "hg-s05",
+    "hg-s03",
+    "mm-02",
+    "mm-03",
+    "mm-04",
+    "mm-06",
+    "mm-07",
+    "mm-08",
+    "mm-09",
+    "mm-10",
+    "mm-11",
+    "mm-12",
+    "mm-13",
+    "mm-s01",
+    "mm-s02",
+    "mm-s03",
+    "mm-s04",
   ];
   const HORRIBLE_ROAD_REASON = {
-    "hs-01": "Mở cụm cơ thể bằng xương, máu và những chuyện khó quên.",
-    "hs-06": "Đi tiếp trong cùng cụm, theo đường tiêu hóa cho đã.",
-    "hs-09": "Khép phần cơ thể đang có bằng bộ não và giác quan.",
-    "hs-17": "Cẩm nang cơ thể chưa có bản Việt, để cuối cụm này.",
-    "hs-28": "Nhìn lại chính mình, vẫn thuộc cụm cơ thể.",
-    "hs-16": "Mở cụm bệnh tật bằng đám vi sinh tí hon.",
-    "hs-12": "Vi trùng kéo theo dịch bệnh và chuyện phòng thân.",
-    "hs-22": "Độc dược nằm ngay cạnh chuyện bệnh tật.",
-    "hs-27": "Thuốc men và mổ xẻ khép cụm đang có trên kệ.",
-    "hs-24": "Thuốc men bản gốc, chưa có bản Việt, để cuối cụm.",
-    "hs-02": "Mở thế giới tự nhiên bằng hội côn trùng.",
-    "hs-05": "Từ côn trùng bước ra thiên nhiên hoang dã.",
-    "hs-23": "Thiên nhiên tiếp theo là những loài thú dữ.",
-    "hs-08": "Cây cối cũng thuộc cụm tự nhiên, và không hiền.",
-    "hs-10": "Tiến hóa giải thích vì sao sự sống thành ra thế này.",
-    "hs-26": "Khép cụm tự nhiên bằng chuyện thế giới bị xả rác.",
-    "hs-03": "Cụm hóa học chỉ một cuốn, nhưng nổ và có mùi.",
-    "hs-04": "Mở cụm vật lý bằng những lực kéo đẩy quen thuộc.",
-    "hs-07": "Sau lực là âm thanh, vẫn cùng một cụm.",
-    "hs-11": "Âm thanh xong thì tới ánh sáng.",
-    "hs-13": "Ánh sáng dẫn sang điện, nhớ đừng chạm tay ướt.",
-    "hs-14": "Năng lượng khép cụm vật lý, chưa có bản Việt.",
-    "hs-21": "Bay là cuốn chưa có trên kệ, nên đứng cuối cụm này.",
-    "hs-25": "Phát minh mở cụm bay và phát minh vì đã có sẵn.",
-    "hs-15": "Chuyện các nhà khoa học đi cùng phát minh.",
-    "hs-18": "Mở cụm cuối bằng câu hỏi thời gian là gì.",
-    "hs-19": "Khép lộ trình bằng không gian và người ngoài hành tinh.",
-    "hs-20": "Thí nghiệm bẩn vui, chưa có bản Việt.",
-    "hs-30": "Ngôi nhà gom nhiều chủ đề để đọc thêm.",
-    "hs-29": "Vẽ lại những gì đã đọc, để cuối danh sách.",
-  };
-  const HISTORIES_ROAD_CLUSTERS = [
-    { id: "stone", label: "Thời kỳ đồ đá", ids: ["hh-16"] },
-    { id: "egypt", label: "Ai Cập", ids: ["hh-02", "hh-10"] },
-    { id: "greece", label: "Hy Lạp", ids: ["hh-07"] },
-    { id: "celt", label: "Người Celt", ids: ["hh-11"] },
-    { id: "rome", label: "La Mã", ids: ["hh-03", "hh-22"] },
-    { id: "saxon", label: "Saxon", ids: ["hh-18"] },
-    { id: "viking", label: "Viking", ids: ["hh-04"] },
-    { id: "norman", label: "Norman", ids: ["hh-20"] },
-    { id: "medieval", label: "Trung cổ", ids: ["hh-08"] },
-    { id: "americas", label: "Aztec và Inca", ids: ["hh-12", "hh-19"] },
-    { id: "tudor", label: "Tudor", ids: ["hh-01", "hh-13"] },
-    { id: "stuart", label: "Stuart", ids: ["hh-09"] },
-    { id: "georgian", label: "Georgian", ids: ["hh-15"] },
-    { id: "victorian", label: "Victoria", ids: ["hh-05", "hh-23"] },
-    { id: "empire", label: "Đế quốc Anh", ids: ["hh-21"] },
-    { id: "ww1", label: "Thế chiến thứ nhất", ids: ["hh-14"] },
-    { id: "ww2", label: "Thế chiến thứ hai", ids: ["hh-17", "hh-06"] },
-  ];
-  const HISTORIES_ROAD_REASON = {
-    "hh-16": "Mở lịch sử từ thời đồ đá, đang đọc dở.",
-    "hh-02": "Sang Ai Cập bằng bản tiếng Việt có xác ướp.",
-    "hh-10": "Awful Egyptians chưa có bản Việt, để cuối cụm Ai Cập.",
-    "hh-07": "Hy Lạp tới sau Ai Cập, vẫn còn bản dịch.",
-    "hh-11": "Người Celt đứng giữa Hy Lạp và La Mã.",
-    "hh-03": "La Mã mở bằng bản tiếng Việt đang có.",
-    "hh-22": "Ruthless Romans chưa có bản Việt, để cuối cụm La Mã.",
-    "hh-18": "Saxon nối tiếp sau khi La Mã rút đi.",
-    "hh-04": "Viking tới bằng bản tiếng Việt.",
-    "hh-20": "Norman khép giai đoạn đổ bộ nước Anh.",
-    "hh-08": "Trung cổ gom lại bằng bản tiếng Việt.",
-    "hh-12": "Aztec mở cụm châu Mỹ.",
-    "hh-19": "Inca đi ngay sau Aztec.",
-    "hh-01": "Tudor bắt đầu bằng Terrible Tudors.",
-    "hh-13": "Terrifying Tudors đọc tiếp trong cùng thời.",
-    "hh-09": "Stuart nối ngay sau Tudor.",
-    "hh-15": "Georgian đứng trước thời Victoria.",
-    "hh-05": "Victoria mở bằng Vile Victorians.",
-    "hh-23": "Villainous Victorians đọc tiếp cùng thời.",
-    "hh-21": "Đế quốc Anh gom chuyện thuộc địa.",
-    "hh-14": "Thế chiến thứ nhất mở phần chiến tranh hiện đại.",
-    "hh-17": "Thế chiến thứ hai bắt đầu bằng cuốn chính.",
-    "hh-06": "Blitzed Brits khép lộ trình lịch sử.",
+    "tk-11": "Mở lộ trình bằng xương khủng long và chuyện hóa thạch.",
+    "tk-03": "Hết khủng long thì ngẩng lên, thiên hà vẫn còn đó.",
+    "tk-14": "Từ bầu trời quay xuống đất, khảo cổ đào chuyện cũ.",
+    "hh-02": "Khảo cổ dẫn thẳng tới xác ướp Ai Cập.",
+    "hh-16": "Trước cả Ai Cập là thời đồ đá đang đọc dở.",
+    "hs-10": "Hết thời đồ đá, hỏi vì sao sự sống thành ra thế này.",
+    "df-16": "Tiến hóa vừa xong thì gặp Darwin, người kể lại chuyện đó.",
+    "hs-01": "Darwin nói xong, mở cơ thể ra xem xương với máu.",
+    "hs-06": "Cơ thể vừa mở, đi tiếp theo đường tiêu hóa.",
+    "hs-09": "Ăn xong thì tới bộ não, nơi giữ mọi giác quan.",
+    "hs-16": "Não nghĩ về những sinh vật tí hon sống quanh ta.",
+    "hs-12": "Vi sinh kéo theo dịch bệnh và chuyện phòng thân.",
+    "hs-27": "Ốm rồi thì tới thuốc thang và những ca mổ rợn người.",
+    "hs-22": "Thuốc với độc chỉ cách nhau một liều.",
+    "hs-02": "Độc xong, ra vườn gặp hội côn trùng cũng chẳng hiền.",
+    "hs-05": "Côn trùng mở cửa thiên nhiên hoang dã.",
+    "hs-23": "Thiên nhiên tiếp theo là những loài thú đang cáu.",
+    "hs-08": "Thú dữ đi rồi, cây cối cũng biết cắn trả.",
+    "hg-07": "Cây xanh dẫn vào rừng mưa nhiệt đới rậm rạp.",
+    "hg-01": "Ra khỏi rừng thì gặp đại dương khó thương.",
+    "hg-13": "Sóng biển đập vào bờ biển bụi bờ.",
+    "hg-11": "Từ bờ biển nhảy sang những hòn đảo hoang.",
+    "hg-06": "Rời đảo, theo sông ngòi chảy vào đất liền.",
+    "hg-12": "Sông đổ vào ao hồ, nơi mặt nước đứng im mà vẫn dữ.",
+    "hg-04": "Hết nước ngọt thì tới hoang mạc khô rang.",
+    "hg-09": "Nóng xong thì lạnh, miền cực đang chờ.",
+    "hg-08": "Từ cực lạnh leo lên những đỉnh núi cao.",
+    "hg-03": "Núi cao nhiều khi chính là núi lửa đang ngủ.",
+    "hg-05": "Núi lửa rung thì mặt đất cũng động đất.",
+    "hg-02": "Đất rung xong, ngẩng lên xem thời tiết nổi bão.",
+    "hg-10": "Bão tố rồi vẫn có người hăm hở đi thám hiểm.",
+    "hs-26": "Thám hiểm về, thấy thế giới đã bị xả rác khá nhiều.",
+    "hs-03": "Rác và khói dẫn vào hóa học, nơi mọi thứ có thể nổ.",
+    "hs-04": "Hóa học nổ xong, vật lý giải thích lực kéo đẩy.",
+    "hs-07": "Có lực thì có rung, và rung thành âm thanh.",
+    "hs-11": "Nghe xong thì nhìn, ánh sáng cũng dễ sợ.",
+    "hs-13": "Ánh sáng cần điện, nhớ đừng chạm tay ướt.",
+    "hs-25": "Điện mở đường cho những phát minh quái quỷ.",
+    "df-10": "Phát minh xong thì gặp các nhà phát minh và ý tưởng lạ.",
+    "df-15": "Trong đám phát minh có Da Vinci, bộ óc vẽ cả máy bay.",
+    "hs-21": "Da Vinci mơ bay, giờ tới cuộc đua đánh chiếm bầu trời.",
+    "hs-15": "Bay được rồi, nhìn lại các nhà khoa học đã chịu khổ.",
+    "df-03": "Khoa học khổ sở có Newton và quả táo rơi nổi tiếng.",
+    "hs-18": "Táo rơi xuống thì hỏi luôn thời gian là gì.",
+    "hs-19": "Hiểu thời gian rồi thì bay ra không gian.",
+    "df-06": "Không gian dẫn tới Einstein và vũ trụ giãn nở.",
+    "tk-17": "Vũ trụ giãn xong, thử đoán tương lai sẽ ra sao.",
+    "mm-05": "Muốn biết tương lai thì phải đo đạc cho chắc.",
+    "mm-01": "Đo xong thì não cần vài câu chuyện toán cho đã.",
+    "tk-nd": "Toán vừa nóng máy, gặp luôn những con số ma thuật.",
+    "hh-07": "Số má xong, người Hy Lạp từng đo cả bầu trời.",
+    "df-20": "Hy Lạp có Alexander, người muốn chiếm cả bản đồ.",
+    "hh-03": "Alexander đi rồi, La Mã bước vào sân khấu.",
+    "df-23": "La Mã không thiếu Caesar và đám bạn xấu.",
+    "df-04": "Caesar dính tới Cleopatra và con rắn nổi tiếng.",
+    "hh-04": "Ai Cập với La Mã lắng xuống, Viking kéo thuyền tới.",
+    "hh-08": "Viking lắng lại, châu Âu bước vào thời Trung Cổ.",
+    "df-19": "Trung Cổ chưa xa thì Shakespeare đã dựng kịch.",
+    "df-07": "Kịch Shakespeare sống cùng thời Elizabeth I.",
+    "df-12": "Từ Elizabeth nhảy tới Victoria và đế chế khổng lồ.",
+    "df-24": "Đế chế đi biển, gặp luôn đám cướp biển Caribbean.",
+    "hh-s15": "Cướp biển Caribbean vừa tan, bản tiếng Anh kể tiếp chuyện cướp biển.",
+    "df-14": "Hết cướp biển thì tới Nelson và trận hải chiến.",
+    "hh-10": "Biển lắng, quay lại Ai Cập bằng cuốn chưa có bản Việt.",
+    "hh-11": "Rời Ai Cập, gặp người Celt cũng chẳng hiền.",
+    "hh-22": "Celt đụng La Mã, lần này là bản Ruthless Romans.",
+    "df-18": "La Mã có Spartacus và đấu trường.",
+    "df-21": "Đấu trường xong, Boadicea nổi dậy chống La Mã.",
+    "hh-18": "La Mã rút, người Saxon bước vào nước Anh.",
+    "hh-20": "Saxon chưa ấm chỗ thì Norman đổ bộ.",
+    "hh-s05": "Norman xây lâu đài, bên trong tối và ẩm.",
+    "hh-s21": "Lâu đài cần hiệp sĩ, mà hiệp sĩ cũng khá bẩn.",
+    "df-11": "Hiệp sĩ ra trận, Joan of Arc cũng lên đường.",
+    "hh-01": "Trung cổ khép lại, Tudor mở màn.",
+    "hh-13": "Tudor còn một cuốn nữa, vẫn cùng triều đại.",
+    "df-02": "Tudor không thể thiếu Henry VIII và cái máy chém.",
+    "df-09": "Henry xong thì tới Mary Queen of Scots.",
+    "hh-09": "Mary đi rồi, nhà Stuart lên ngôi.",
+    "df-05": "Stuart gặp Cromwell và những nốt ruồi.",
+    "hh-15": "Cromwell lắng, thời Georgian tới.",
+    "hh-05": "Georgian hết, Victoria mở màn.",
+    "hh-23": "Victoria còn một cuốn nữa, vẫn cùng thời.",
+    "hh-21": "Victoria kéo theo đế quốc Anh.",
+    "hh-s08": "Đế quốc nhìn sang nước Mỹ.",
+    "hh-12": "Từ châu Mỹ gặp người Aztec.",
+    "hh-19": "Aztec vừa xong, người Inca ở ngay cạnh.",
+    "hh-14": "Châu Mỹ lắng, thế chiến thứ nhất nổ ra.",
+    "hh-s22": "Thế chiến thứ nhất kéo dài trong chiến hào.",
+    "hh-17": "Hào vừa lấp, thế chiến thứ hai lại tới.",
+    "hh-06": "Thế chiến hai có những đêm Blitz.",
+    "hh-s19": "Blitz còn một cuốn mỏng nữa về cùng những đêm đó.",
+    "df-17": "Blitz cần Churchill và các cuộc chiến lớn.",
+    "hh-s03": "Churchill khép lại, nhìn cả thế kỷ hai mươi.",
+    "df-01": "Thế kỷ mới có Al Capone và băng đảng.",
+    "hh-s13": "Băng đảng dẫn vào chuyện tội phạm.",
+    "hh-s18": "Tội phạm kéo theo điệp viên.",
+    "hh-s02": "Điệp viên sống giữa những cuộc cách mạng.",
+    "hh-s01": "Cách mạng lật vua chúa, xem lại đám vua ác.",
+    "hh-s11": "Vua ác chưa hết, còn những kẻ cai trị thối nát.",
+    "hh-s16": "Cai trị xong, gặp phù thủy.",
+    "hh-s17": "Phù thủy đi cùng những kẻ xấu xa.",
+    "hh-s20": "Kẻ xấu ra trận thành chiến binh hoang dã.",
+    "hh-s04": "Ra trận rồi vẫn còn những lời nói độc.",
+    "hh-s14": "Gom lại, đây là lịch sử thế giới bản tiếng Anh.",
+    "hh-s06": "Thế giới thu về Scotland.",
+    "hh-s07": "Scotland sang Ireland.",
+    "hh-s12": "Ireland gần Wales.",
+    "hh-s10": "Wales về England.",
+    "hh-s09": "England nhìn sang Pháp.",
+    "hh-s23": "Pháp xong, đi một vòng York.",
+    "hh-s24": "York rồi tới Oxford.",
+    "hh-s25": "Oxford gần Stratford, quê Shakespeare.",
+    "hh-s26": "Stratford lên Edinburgh.",
+    "hh-s27": "Edinburgh xuống London.",
+    "hh-s28": "London sang Dublin.",
+    "hh-s29": "Dublin khép vòng ở Liverpool.",
+    "df-08": "Hết phố cổ, bật nhạc với Elvis.",
+    "df-13": "Elvis xong, Roald Dahl kể chuyện nhà máy sôcôla.",
+    "df-22": "Dahl mở cửa cho các nhà văn.",
+    "tk-02": "Nhà văn xong thì tới hội họa.",
+    "tk-04": "Họa xong thì nghe nhạc.",
+    "tk-12": "Nhạc dẫn vào sân khấu kịch.",
+    "tk-05": "Kịch bước lên màn ảnh.",
+    "tk-16": "Phim cần hiệu ứng đặc biệt.",
+    "tk-06": "Hiệu ứng xong, nhìn những tòa nhà.",
+    "tk-07": "Ra khỏi nhà thì xem thời trang.",
+    "tk-13": "Mặc đẹp rồi, ăn sôcôla.",
+    "tk-15": "Sôcôla xong, xem ảo thuật.",
+    "tk-01": "Ảo thuật lắng, ra sân Olympic.",
+    "tk-s05": "Olympic còn một cuốn đố vui.",
+    "tk-s01": "Từ Olympic sang bóng đá.",
+    "tk-s03": "Bóng đá còn bẩn hơn nữa.",
+    "tk-s02": "Bóng đá bẩn dẫn tới World Cup.",
+    "tk-s04": "World Cup xong, xem FA Cup.",
+    "tk-09": "Hết bóng thì tới chính trị.",
+    "tk-10": "Chính trị dính tới hoàng gia.",
+    "tk-08": "Hoàng gia xong, mở máy tính.",
+    "tk-20": "Máy tính nối vào internet.",
+    "tk-21": "Internet gọi robot tới.",
+    "tk-18": "Robot nói chuyện bằng mật mã.",
+    "tk-19": "Mật mã giúp phá án.",
+    "hs-17": "Phá án xong, quay lại cơ thể bằng cuốn cẩm nang.",
+    "hs-28": "Cẩm nang cơ thể rồi nhìn lại chính mình.",
+    "hs-s07": "Nhìn mình xong thì làm thí nghiệm cơ thể.",
+    "hs-s05": "Thí nghiệm cơ thể mềm nhũn và vui.",
+    "hs-s08": "Cơ thể xong, thí nghiệm với bộ não.",
+    "hs-s09": "Não đói thì thí nghiệm với đồ ăn.",
+    "hs-24": "Đồ ăn và bệnh tật dẫn tới thuốc men bản gốc.",
+    "hs-14": "Thuốc men xong, nói về năng lượng.",
+    "hs-s11": "Năng lượng biển cả có cá mập.",
+    "hg-s02": "Cá mập mở hội thú hoang.",
+    "hs-20": "Thú hoang xong, vào bếp thí nghiệm bẩn.",
+    "hs-s02": "Thí nghiệm bẩn có thể nổ.",
+    "hs-s06": "Nổ xong vẫn còn mùi.",
+    "hs-s10": "Mùi dẫn tới những thí nghiệm nổi tiếng mà kinh.",
+    "hs-30": "Thí nghiệm xong, vào ngôi nhà gom đủ chuyện.",
+    "hs-29": "Ra khỏi nhà thì vẽ lại những gì vừa đọc.",
+    "hs-s03": "Vẽ xong, đọc bản gom mọi khoa học.",
+    "hs-s04": "Khoa học gom lại vẫn còn phần choáng.",
+    "hs-s01": "Choáng rồi thì làm một cuốn đố vui.",
+    "hg-14": "Đố vui xong, mở bản đồ cả thế giới.",
+    "hg-s01": "Bản đồ có thời tiết độc.",
+    "hg-s04": "Thời tiết độc đi cùng núi lửa.",
+    "hg-s05": "Núi lửa xong thì ra miền cực.",
+    "hg-s03": "Cực lạnh nhắc rằng hành tinh đang gặp nạn.",
+    "mm-02": "Hành tinh xong, để toán làm rối não.",
+    "mm-03": "Não rối rồi thì học vài trò ảo thuật số.",
+    "mm-04": "Ảo thuật số có phần thô mà vui.",
+    "mm-06": "Số má xong, hỏi xem mình có may không.",
+    "mm-07": "May rủi xong, nhìn các hình thù.",
+    "mm-08": "Hình thù dẫn tới chìa khóa vũ trụ.",
+    "mm-09": "Vũ trụ giấu chữ X.",
+    "mm-10": "Chữ X đi cùng góc đo.",
+    "mm-11": "Góc đo xong, chia xúc xích cho đều.",
+    "mm-12": "Xúc xích xong, mật mã lại xuất hiện.",
+    "mm-13": "Mật mã đặt câu hỏi dễ mà đáp án ác.",
+    "mm-s01": "Câu hỏi ác gom thành sách đố.",
+    "mm-s02": "Sách đố khép lại bằng mọi thứ về toán.",
+    "mm-s03": "Toán vẫn còn phép màu.",
+    "mm-s04": "Phép màu cuối cùng nằm trong các phép tính.",
   };
 
   const state = {
@@ -138,7 +416,6 @@
     shelfExpanded: new Set(SHELF_DEFAULT_EXPANDED),
     horribleFilters: { series: "all", vn: "all", kind: "all", status: "all", q: "" },
     horribleView: "roadmap",
-    horribleRoadSeries: "hs",
   };
 
   const els = {
@@ -162,7 +439,6 @@
     horribleList: document.getElementById("horrible-list"),
     horribleSearch: document.getElementById("horrible-search"),
     horribleRoadmap: document.getElementById("horrible-roadmap"),
-    horribleRoadSeries: document.getElementById("horrible-road-series"),
     horribleCollection: document.getElementById("horrible-collection"),
     customList: document.getElementById("custom-list"),
     wishlistForm: document.getElementById("wishlist-form"),
@@ -1081,33 +1357,23 @@
     `;
   }
 
-  function horribleRoadOwned(book) {
-    return horribleOwnedStatus(horribleStatus(book));
-  }
-
-  function horribleRoadClusters() {
-    const source = state.horribleRoadSeries === "hh" ? HISTORIES_ROAD_CLUSTERS : HORRIBLE_ROAD_CLUSTERS;
+  function horribleRoadBooks() {
     const byId = new Map(state.horrible.books.map((book) => [book.id, book]));
-    return source.map((cluster) => {
-      const books = cluster.ids.map((id) => byId.get(id)).filter(Boolean);
-      books.sort((a, b) => {
-        const owned = Number(horribleRoadOwned(b)) - Number(horribleRoadOwned(a));
-        if (owned) return owned;
-        const vn = Number(hasVn(b)) - Number(hasVn(a));
-        if (vn) return vn;
-        return cluster.ids.indexOf(a.id) - cluster.ids.indexOf(b.id);
-      });
-      return { ...cluster, books };
-    }).filter((cluster) => cluster.books.length);
+    const books = HORRIBLE_ROAD_ORDER.map((id) => byId.get(id)).filter(Boolean);
+    const seen = new Set(books.map((book) => book.id));
+    state.horrible.books.forEach((book) => {
+      if (!seen.has(book.id)) books.push(book);
+    });
+    return books;
   }
 
   function horribleRoadRow(book, order) {
     const status = horribleStatus(book);
     const primary = hasVn(book) ? book.titleVn : book.titleEn;
-    const reason = (state.horribleRoadSeries === "hh" ? HISTORIES_ROAD_REASON : HORRIBLE_ROAD_REASON)[book.id] || "";
+    const reason = HORRIBLE_ROAD_REASON[book.id] || "";
     const cover = book.cover
       ? `<button type="button" class="sprite-cover road-cover" style="${spriteStyle(book.cover)}" data-open-cover="horrible" data-id="${book.id}" aria-label="Xem bìa ${escapeHtml(primary)}"></button>`
-      : `<div class="cover-fallback road-cover">${state.horribleRoadSeries === "hh" ? "HH" : "HS"}</div>`;
+      : `<div class="cover-fallback road-cover">${escapeHtml((book.series || "hs").toUpperCase())}</div>`;
     return `
       <article class="plan-row" data-horrible-road-id="${book.id}">
         <div class="plan-row-main">
@@ -1129,15 +1395,10 @@
   }
 
   function renderHorribleRoadmap() {
-    const clusters = horribleRoadClusters();
-    const books = clusters.flatMap((cluster) => cluster.books);
-    let order = 0;
-    els.horribleRoadmap.innerHTML = clusters
-      .map((cluster) => {
-        const rows = cluster.books.map((book) => horribleRoadRow(book, ++order)).join("");
-        return `<section class="road-cluster"><p class="road-topic">${escapeHtml(cluster.label)}</p><div class="plan-rows">${rows}</div></section>`;
-      })
-      .join("");
+    const books = horribleRoadBooks();
+    els.horribleRoadmap.innerHTML = `<div class="plan-rows">${books
+      .map((book, index) => horribleRoadRow(book, index + 1))
+      .join("")}</div>`;
     books.forEach((book) => {
       mountDropdown(`horrible-road-${book.id}`, {
         labelPrefix: "",
@@ -1158,7 +1419,6 @@
     });
     els.horribleRoadmap.hidden = state.horribleView !== "roadmap";
     els.horribleCollection.hidden = state.horribleView !== "collection";
-    if (els.horribleRoadSeries) els.horribleRoadSeries.hidden = state.horribleView !== "roadmap";
     renderHorrible();
   }
 
@@ -1170,14 +1430,6 @@
     });
     els.horribleRoadmap.hidden = state.horribleView !== "roadmap";
     els.horribleCollection.hidden = state.horribleView !== "collection";
-    if (els.horribleRoadSeries) {
-      els.horribleRoadSeries.hidden = state.horribleView !== "roadmap";
-      els.horribleRoadSeries.querySelectorAll("[data-road-series]").forEach((btn) => {
-        const active = btn.getAttribute("data-road-series") === state.horribleRoadSeries;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-selected", String(active));
-      });
-    }
     if (state.horribleView === "roadmap") {
       renderHorribleRoadmap();
       return;
@@ -2299,12 +2551,6 @@
     });
     document.querySelectorAll("[data-horrible-view]").forEach((btn) => {
       btn.addEventListener("click", () => setHorribleView(btn.getAttribute("data-horrible-view")));
-    });
-    document.querySelectorAll("[data-road-series]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.horribleRoadSeries = btn.getAttribute("data-road-series") === "hh" ? "hh" : "hs";
-        renderHorrible();
-      });
     });
     els.horribleRoadmap.addEventListener("click", (event) => {
       const cover = event.target.closest("[data-open-cover]");
