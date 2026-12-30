@@ -130,6 +130,39 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; }
   margin: 0 0 10px;
   font-size: 1.05rem;
 }
+.home-fold-toggle,
+.road-read-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 44px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.home-fold-toggle:hover,
+.road-read-toggle:hover { color: var(--fg); }
+.home-fold.is-open .plan-chevron,
+.road-read.is-open .plan-chevron {
+  transform: rotate(45deg);
+  margin-top: -4px;
+}
+.home-fold:not(.is-open) .home-fold-body,
+.road-read:not(.is-open) .road-read-body {
+  display: none;
+}
+.road-read-toggle {
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.road-read-title { flex: 1; min-width: 0; }
+.road-read .plan-group-count { margin-left: auto; }
 
 .btn {
   min-height: 36px;
@@ -416,6 +449,10 @@ button.score-card { width: 100%; }
 }
 .road-list .empty {
   border: 0;
+}
+.road-list .road-read + .plan-rows .plan-row:first-child,
+.road-list > .plan-rows:first-child .plan-row:first-child {
+  border-top: 0;
 }
 
 .plan-groups {
