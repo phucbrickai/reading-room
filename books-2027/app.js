@@ -1,6 +1,7 @@
 (() => {
   const STORAGE_KEY = "phuc_reading_hub_2027_v1";
   const THEME_KEY = "phuc_reading_hub_2027_theme";
+  const HOME_FOLD_KEY = "phuc_reading_hub_2027_home_fold_v1";
   const SYNC_KEY = "phuc_reading_hub_2027_sync_v1";
   const GITHUB_API = "https://api.github.com";
   const GIST_FILENAME = "books-2027-sync.json";
@@ -234,6 +235,8 @@
     shelfExpanded: new Set(SHELF_DEFAULT_EXPANDED),
     horribleFilters: { series: "all", vn: "all", kind: "all", status: "all", q: "" },
     horribleView: "roadmap",
+    homeFold: { read: true, reading: true },
+    roadReadExpanded: false,
   };
 
   const els = {
@@ -351,6 +354,48 @@
     } catch (err) {
       return "light";
     }
+  }
+
+  function loadHomeFold() {
+    try {
+      const raw = localStorage.getItem(HOME_FOLD_KEY);
+      if (!raw) return { read: true, reading: true };
+      const parsed = JSON.parse(raw);
+      return {
+        read: parsed.read !== false,
+        reading: parsed.reading !== false,
+      };
+    } catch (err) {
+      return { read: true, reading: true };
+    }
+  }
+
+  function saveHomeFold() {
+    try {
+      localStorage.setItem(HOME_FOLD_KEY, JSON.stringify(state.homeFold));
+    } catch (err) {
+      /* local only */
+    }
+  }
+
+  function applyHomeFold() {
+    [
+      ["read", document.getElementById("home-read-block")],
+      ["reading", els.homeReadingBlock],
+    ].forEach(([id, section]) => {
+      if (!section) return;
+      const open = state.homeFold[id] !== false;
+      section.classList.toggle("is-open", open);
+      const toggle = section.querySelector("[data-home-fold]");
+      if (toggle) toggle.setAttribute("aria-expanded", String(open));
+    });
+  }
+
+  function toggleHomeFold(id) {
+    if (id !== "read" && id !== "reading") return;
+    state.homeFold[id] = state.homeFold[id] === false;
+    saveHomeFold();
+    applyHomeFold();
   }
 
   function applyTheme(theme) {
@@ -872,6 +917,7 @@
 
     const reading = collectedReadingBooks();
     els.homeReadingBlock.hidden = reading.length === 0;
+    applyHomeFold();
     els.homeReadingList.innerHTML = reading
       .map((item) => {
         const cover =
@@ -1229,10 +1275,34 @@
       els.horribleRoadmap.innerHTML = `<div class="empty"><p>Chưa có cuốn nào trên kệ để đọc.</p></div>`;
       return;
     }
-    els.horribleRoadmap.innerHTML = `<div class="plan-rows">${books
-      .map((book, index) => horribleRoadRow(book, index + 1, books[index - 1]))
-      .join("")}</div>`;
-    books.forEach((book) => {
+    const flowIndex = new Map(books.map((book, index) => [book.id, index]));
+    const readBooks = books.filter((book) => horribleStatus(book) === "read");
+    const restBooks = books.filter((book) => horribleStatus(book) !== "read");
+    const display = readBooks.concat(restBooks);
+    const rowsFor = (group, offset) =>
+      group
+        .map((book, index) => {
+          const prevIndex = flowIndex.get(book.id) - 1;
+          const prev = prevIndex >= 0 ? books[prevIndex] : null;
+          return horribleRoadRow(book, offset + index + 1, prev);
+        })
+        .join("");
+    const readOpen = state.roadReadExpanded === true;
+    const readSection = readBooks.length
+      ? `<section class="road-read${readOpen ? " is-open" : ""}">
+          <button type="button" class="road-read-toggle" data-road-read-toggle aria-expanded="${readOpen}" aria-controls="horrible-road-read">
+            <span class="plan-chevron" aria-hidden="true"></span>
+            <span class="road-read-title">Đã đọc</span>
+            <span class="plan-group-count">${readBooks.length}</span>
+          </button>
+          <div class="road-read-body" id="horrible-road-read">
+            <div class="plan-rows">${rowsFor(readBooks, 0)}</div>
+          </div>
+        </section>`
+      : "";
+    const restSection = restBooks.length ? `<div class="plan-rows">${rowsFor(restBooks, readBooks.length)}</div>` : "";
+    els.horribleRoadmap.innerHTML = `${readSection}${restSection}`;
+    display.forEach((book) => {
       mountDropdown(`horrible-road-${book.id}`, {
         labelPrefix: "",
         value: horribleStatus(book),
@@ -2246,6 +2316,11 @@
       renderHorrible();
     });
 
+    document.getElementById("panel-home").addEventListener("click", (event) => {
+      const toggle = event.target.closest("[data-home-fold]");
+      if (!toggle) return;
+      toggleHomeFold(toggle.getAttribute("data-home-fold"));
+    });
     els.homeScores.addEventListener("click", (event) => {
       const btn = event.target.closest("[data-home-jump]");
       if (!btn) return;
@@ -2386,6 +2461,12 @@
       btn.addEventListener("click", () => setHorribleView(btn.getAttribute("data-horrible-view")));
     });
     els.horribleRoadmap.addEventListener("click", (event) => {
+      const readToggle = event.target.closest("[data-road-read-toggle]");
+      if (readToggle) {
+        state.roadReadExpanded = !state.roadReadExpanded;
+        renderHorribleRoadmap();
+        return;
+      }
       const cover = event.target.closest("[data-open-cover]");
       if (cover) openCover("horrible", cover.getAttribute("data-id"));
     });
@@ -2505,6 +2586,8 @@
 
   async function init() {
     applyTheme(loadTheme());
+    state.homeFold = loadHomeFold();
+    applyHomeFold();
     loadSyncConfig();
     updateSyncUi();
     try {
