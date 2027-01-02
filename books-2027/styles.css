@@ -300,7 +300,7 @@ html[data-theme="dark"] .btn-primary { color: #0a0a0a; }
 
 .score-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 12px;
 }
@@ -855,4 +855,82 @@ button.score-card { width: 100%; }
   .plan-row-controls .dd,
   .plan-row .note-toggle { min-height: var(--tap); }
   .plan-row-meta { white-space: normal; }
+}
+
+.chapter-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.chapter-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.chapter-count {
+  color: var(--mute);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+.chapter-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.chapter-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--pri);
+}
+.chapter-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chapter-badge {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: var(--pri);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.chapter-toggle {
+  min-height: 44px;
+}
+.chapter-list {
+  display: none;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.chapter-list.is-open { display: grid; }
+.chapter-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.chapter-item input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pri);
+}
+.chapter-count-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.chapter-count-form input {
+  width: 72px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 0 10px;
 }
