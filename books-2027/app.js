@@ -237,6 +237,8 @@
     horribleView: "roadmap",
     homeFold: { read: true, reading: true },
     roadReadExpanded: false,
+    toc: {},
+    chapterOpen: new Set(),
   };
 
   const els = {
@@ -304,7 +306,7 @@
   };
 
   function emptyStore() {
-    return { version: 1, updatedAt: "", home: {}, horrible: {}, wishlist: [], deletedWishlist: {}, migrations: {} };
+    return { version: 1, updatedAt: "", home: {}, horrible: {}, wishlist: [], deletedWishlist: {}, migrations: {}, chapters: {} };
   }
 
   function stampNow() {
@@ -497,6 +499,7 @@
         if (typeof stamp === "string" && stamp) next.migrations[key] = stamp;
       });
     }
+    next.chapters = normalizeChapters(parsed.chapters);
     if (typeof parsed.updatedAt === "string") next.updatedAt = parsed.updatedAt;
     return next;
   }
@@ -520,6 +523,7 @@
       wishlist: state.store.wishlist,
       deletedWishlist: state.store.deletedWishlist || {},
       migrations: state.store.migrations || {},
+      chapters: state.store.chapters || {},
     };
   }
 
@@ -836,6 +840,7 @@
       horribleOwned,
       horribleTotal: state.horrible.books.length,
       horribleRead,
+      chaptersRead: chapterReadTotal(),
     };
   }
 
@@ -857,6 +862,10 @@
       <button type="button" class="score-card" data-home-jump="horrible">
         <p class="score-num">${c.horribleOwned} / ${c.horribleTotal}</p>
         <p class="score-label">Horrible Science · ${c.horribleRead} đã đọc</p>
+      </button>
+      <button type="button" class="score-card" data-home-jump="shelf">
+        <p class="score-num pri">${c.chaptersRead}</p>
+        <p class="score-label">Chương đã đọc năm 2027</p>
       </button>
     `;
 
@@ -1020,6 +1029,217 @@
     return [f.quarter, f.format, f.status, f.domain, f.q.trim()].join("|");
   }
 
+  function normalizeChapterUnit(value) {
+    if (!value || typeof value !== "object") return null;
+    return {
+      done: Boolean(value.done),
+      updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "",
+    };
+  }
+
+  function normalizeChapterBook(value) {
+    const next = { units: {}, badges: {}, count: 0, countUpdatedAt: "", updatedAt: "" };
+    if (!value || typeof value !== "object") return next;
+    if (value.units && typeof value.units === "object") {
+      Object.entries(value.units).forEach(([id, unit]) => {
+        const rec = normalizeChapterUnit(unit);
+        if (rec) next.units[id] = rec;
+      });
+    }
+    if (value.badges && typeof value.badges === "object") {
+      Object.entries(value.badges).forEach(([key, stamp]) => {
+        if (typeof stamp === "string" && stamp) next.badges[key] = stamp;
+      });
+    }
+    const count = Number(value.count);
+    if (Number.isInteger(count) && count > 0 && count <= 400) next.count = count;
+    if (typeof value.countUpdatedAt === "string") next.countUpdatedAt = value.countUpdatedAt;
+    if (typeof value.updatedAt === "string") next.updatedAt = value.updatedAt;
+    return next;
+  }
+
+  function normalizeChapters(value) {
+    const next = {};
+    if (!value || typeof value !== "object") return next;
+    Object.entries(value).forEach(([id, book]) => {
+      next[id] = normalizeChapterBook(book);
+    });
+    return next;
+  }
+
+  function chapterBook(id) {
+    if (!state.store.chapters) state.store.chapters = {};
+    if (!state.store.chapters[id]) state.store.chapters[id] = normalizeChapterBook(null);
+    return state.store.chapters[id];
+  }
+
+  function chapterUnits(book) {
+    const toc = state.toc[book.id] || {};
+    if (Array.isArray(toc.units) && toc.units.length) {
+      return toc.units.map((title, index) => ({ id: String(index + 1), title }));
+    }
+    const count = toc.userCount ? chapterBook(book.id).count : Number(toc.count) || 0;
+    const prefix = toc.labelPrefix || "Chương";
+    return Array.from({ length: count }, (_, index) => ({
+      id: String(index + 1),
+      title: `${prefix} ${index + 1}`,
+    }));
+  }
+
+  function chapterProgress(book) {
+    const units = chapterUnits(book);
+    const rec = chapterBook(book.id);
+    const done = units.filter((unit) => rec.units[unit.id] && rec.units[unit.id].done).length;
+    return { units, done, total: units.length, rec };
+  }
+
+  function chapterReadTotal() {
+    if (!state.plan || !state.store) return 0;
+    return state.plan.books
+      .filter((book) => isShelfBook(book))
+      .reduce((sum, book) => sum + chapterProgress(book).done, 0);
+  }
+
+  function chapterUnitLabel(book) {
+    const toc = state.toc[book.id] || {};
+    return toc.unit || "chương";
+  }
+
+  function chapterBlock(book) {
+    const progress = chapterProgress(book);
+    const toc = state.toc[book.id] || {};
+    const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
+    const open = state.chapterOpen.has(book.id);
+    const badges = ["25", "50", "75", "100"]
+      .filter((key) => progress.rec.badges[key])
+      .map((key) => `<span class="chapter-badge">${key}%</span>`)
+      .join("");
+    const countForm = toc.userCount
+      ? `<label class="chapter-count-form">Số chương
+          <input type="number" min="1" max="400" inputmode="numeric" data-chapter-count="${book.id}" value="${progress.rec.count || ""}">
+        </label>`
+      : "";
+    const list = progress.units
+      .map((unit) => {
+        const checked = progress.rec.units[unit.id] && progress.rec.units[unit.id].done ? "checked" : "";
+        return `<label class="chapter-item">
+          <input type="checkbox" data-chapter-book="${book.id}" data-chapter-tick="${unit.id}" ${checked}>
+          <span>${escapeHtml(unit.title)}</span>
+        </label>`;
+      })
+      .join("");
+    return `
+      <div class="chapter-progress">
+        <div class="chapter-progress-row">
+          <span class="chapter-count">${progress.done} / ${progress.total} ${escapeHtml(chapterUnitLabel(book))}</span>
+          <button type="button" class="btn btn-outline chapter-toggle" data-chapter-toggle="${book.id}" aria-expanded="${open}">Mục lục</button>
+        </div>
+        <div class="chapter-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+        <div class="chapter-badges">${badges}</div>
+        ${countForm}
+        <div class="chapter-list${open ? " is-open" : ""}">${list}</div>
+      </div>
+    `;
+  }
+
+  function chapterToast(done, total) {
+    const lines = [
+      "Thêm một chương. Sách dài cũng phải chịu.",
+      "Tick xong rồi, não vẫn còn chỗ.",
+      "Một chương nữa, kệ sách bớt nặng.",
+      "Đọc tiếp đi, chương sau đang chờ.",
+    ];
+    if (done === total) return "Hết sách rồi. Đánh dấu đã đọc luôn cho gọn.";
+    if (done / total >= 0.75) return "Ba phần tư rồi, đừng dừng ở đây.";
+    if (done / total >= 0.5) return "Quá nửa cuốn. Phần còn lại đang nhìn anh.";
+    if (done / total >= 0.25) return "Một phần tư. Nhịp này ổn đấy.";
+    return lines[done % lines.length];
+  }
+
+  function refreshChapterBadges(book) {
+    const progress = chapterProgress(book);
+    if (!progress.total) return;
+    const pct = (progress.done / progress.total) * 100;
+    const stamp = stampNow();
+    [25, 50, 75, 100].forEach((mark) => {
+      if (pct >= mark && !progress.rec.badges[String(mark)]) progress.rec.badges[String(mark)] = stamp;
+    });
+  }
+
+  function toggleChapter(bookId, unitId) {
+    const book = state.plan.books.find((item) => item.id === bookId);
+    if (!book) return;
+    const rec = chapterBook(bookId);
+    const prev = rec.units[unitId] || { done: false, updatedAt: "" };
+    const stamp = stampNow();
+    rec.units[unitId] = { done: !prev.done, updatedAt: stamp };
+    rec.updatedAt = stamp;
+    refreshChapterBadges(book);
+    const progress = chapterProgress(book);
+    saveStore();
+    if (prev.done) {
+      renderAll();
+      return;
+    }
+    toast(chapterToast(progress.done, progress.total));
+    if (progress.total && progress.done === progress.total && !homeCompleted(homeRecord(bookId).status)) {
+      setHomeStatus(bookId, "done");
+      return;
+    }
+    renderAll();
+  }
+
+  function setChapterCount(bookId, raw) {
+    const count = Number(raw);
+    if (!Number.isInteger(count) || count < 1 || count > 400) return;
+    const rec = chapterBook(bookId);
+    const stamp = stampNow();
+    rec.count = count;
+    rec.countUpdatedAt = stamp;
+    rec.updatedAt = stamp;
+    const book = state.plan.books.find((item) => item.id === bookId);
+    if (book) refreshChapterBadges(book);
+    saveStore();
+    renderAll();
+  }
+
+  function mergeChapterBook(localVal, remoteVal, localNewer) {
+    const local = normalizeChapterBook(localVal);
+    const remote = normalizeChapterBook(remoteVal);
+    const next = normalizeChapterBook(null);
+    const ids = new Set([...Object.keys(local.units), ...Object.keys(remote.units)]);
+    ids.forEach((id) => {
+      const a = local.units[id];
+      const b = remote.units[id];
+      if (!a) next.units[id] = b;
+      else if (!b) next.units[id] = a;
+      else next.units[id] = pickNewerRecord(a, b, localNewer);
+    });
+    const badgeKeys = new Set([...Object.keys(local.badges), ...Object.keys(remote.badges)]);
+    badgeKeys.forEach((key) => {
+      const a = local.badges[key];
+      const b = remote.badges[key];
+      if (a && b) next.badges[key] = parseTime(a) <= parseTime(b) ? a : b;
+      else next.badges[key] = a || b;
+    });
+    if (parseTime(local.countUpdatedAt) || parseTime(remote.countUpdatedAt)) {
+      const useLocal = parseTime(local.countUpdatedAt) >= parseTime(remote.countUpdatedAt);
+      next.count = useLocal ? local.count : remote.count;
+      next.countUpdatedAt = useLocal ? local.countUpdatedAt : remote.countUpdatedAt;
+    }
+    next.updatedAt = parseTime(local.updatedAt) >= parseTime(remote.updatedAt) ? local.updatedAt : remote.updatedAt;
+    return next;
+  }
+
+  function mergeChapters(localChapters, remoteChapters, localNewer) {
+    const next = {};
+    const ids = new Set([...Object.keys(localChapters || {}), ...Object.keys(remoteChapters || {})]);
+    ids.forEach((id) => {
+      next[id] = mergeChapterBook(localChapters && localChapters[id], remoteChapters && remoteChapters[id], localNewer);
+    });
+    return next;
+  }
+
   function planCard(book) {
     const rec = homeRecord(book.id);
     const formatLabel = book.format === "ebook" ? "Ebook" : "Sách giấy";
@@ -1047,6 +1267,7 @@
         <div class="note-box ${noteOpen}" data-note-box="${book.id}">
           <input class="note-input" data-plan-note="${book.id}" maxlength="280" value="${escapeHtml(rec.note)}" placeholder="Ghi chú của anh">
         </div>
+        ${isShelfBook(book) ? chapterBlock(book) : ""}
       </article>
     `;
   }
@@ -1956,6 +2177,7 @@
     local.wishlist.forEach(consider);
     remote.wishlist.forEach(consider);
     next.migrations = mergeMigrations(local.migrations, remote.migrations);
+    next.chapters = mergeChapters(local.chapters, remote.chapters, localNewer);
     next.updatedAt = localNewer ? local.updatedAt || remote.updatedAt || "" : remote.updatedAt || local.updatedAt || "";
     return next;
   }
@@ -1980,6 +2202,7 @@
       wishlist: normalized.wishlist,
       deletedWishlist: normalized.deletedWishlist,
       migrations: normalized.migrations,
+      chapters: normalized.chapters,
     });
   }
 
@@ -2331,6 +2554,7 @@
       const jump = btn.getAttribute("data-home-jump");
       if (jump === "plan") setTab("plan");
       else if (jump === "horrible") setTab("horrible");
+      else if (jump === "shelf") setTab("shelf");
       else if (jump === "read") document.getElementById("read-title").scrollIntoView({ behavior: "smooth", block: "start" });
       else if (jump === "reading") {
         if (!els.homeReadingBlock.hidden) els.homeReadingBlock.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2444,6 +2668,24 @@
     els.shelfList.addEventListener("input", (event) => {
       const note = event.target.closest("[data-plan-note]");
       if (note) setHomeNote(note.getAttribute("data-plan-note"), note.value);
+    });
+    els.shelfList.addEventListener("click", (event) => {
+      const toggle = event.target.closest("[data-chapter-toggle]");
+      if (toggle) {
+        const id = toggle.getAttribute("data-chapter-toggle");
+        if (state.chapterOpen.has(id)) state.chapterOpen.delete(id);
+        else state.chapterOpen.add(id);
+        renderShelf();
+        return;
+      }
+      const tick = event.target.closest("[data-chapter-tick]");
+      if (tick) {
+        toggleChapter(tick.getAttribute("data-chapter-book"), tick.getAttribute("data-chapter-tick"));
+      }
+    });
+    els.shelfList.addEventListener("change", (event) => {
+      const count = event.target.closest("[data-chapter-count]");
+      if (count) setChapterCount(count.getAttribute("data-chapter-count"), count.value);
     });
 
     els.horribleScores.addEventListener("click", (event) => {
@@ -2595,7 +2837,7 @@
     loadSyncConfig();
     updateSyncUi();
     try {
-      const [plan, horrible] = await Promise.all([
+      const [plan, horrible, toc] = await Promise.all([
         fetch("data/books-2027-plan.json").then((r) => {
           if (!r.ok) throw new Error("Không tải được lộ trình 2027");
           return r.json();
@@ -2604,9 +2846,14 @@
           if (!r.ok) throw new Error("Không tải được danh mục Horrible Books");
           return r.json();
         }),
+        fetch("data/chapter-toc.json").then((r) => {
+          if (!r.ok) throw new Error("Không tải được mục lục chương");
+          return r.json();
+        }),
       ]);
       state.plan = plan;
       state.horrible = horrible;
+      state.toc = toc || {};
       state.store = loadStore();
       fillStaticDropdowns();
       bindEvents();
