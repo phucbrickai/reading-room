@@ -876,6 +876,8 @@
       .join("");
 
     const readBooks = collectedReadBooks();
+    const readCount = document.getElementById("home-read-count");
+    if (readCount) readCount.textContent = `(${readBooks.length})`;
     if (!readBooks.length) {
       els.homeReadList.innerHTML = `
         <div class="empty">
@@ -916,6 +918,8 @@
     }
 
     const reading = collectedReadingBooks();
+    const readingCount = document.getElementById("home-reading-count");
+    if (readingCount) readingCount.textContent = `(${reading.length})`;
     els.homeReadingBlock.hidden = reading.length === 0;
     applyHomeFold();
     els.homeReadingList.innerHTML = reading
