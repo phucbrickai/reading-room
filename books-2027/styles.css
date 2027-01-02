@@ -147,6 +147,10 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; }
 }
 .home-fold-toggle:hover,
 .road-read-toggle:hover { color: var(--fg); }
+.home-fold-count {
+  color: var(--mute);
+  font-weight: 400;
+}
 .home-fold.is-open .plan-chevron,
 .road-read.is-open .plan-chevron {
   transform: rotate(45deg);

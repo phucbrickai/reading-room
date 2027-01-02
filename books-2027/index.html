@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
   <a class="skip-link" href="#main">Bỏ qua đến nội dung</a>
@@ -54,6 +54,7 @@
             <button type="button" class="home-fold-toggle" data-home-fold="read" aria-expanded="true" aria-controls="home-read-list">
               <span class="plan-chevron" aria-hidden="true"></span>
               <span>Các cuốn đã đọc trong năm 2027</span>
+              <span class="home-fold-count" id="home-read-count">(0)</span>
             </button>
           </h2>
           <div id="home-read-list" class="home-fold-body"></div>
@@ -64,6 +65,7 @@
             <button type="button" class="home-fold-toggle" data-home-fold="reading" aria-expanded="true" aria-controls="home-reading-list">
               <span class="plan-chevron" aria-hidden="true"></span>
               <span>Đang đọc</span>
+              <span class="home-fold-count" id="home-reading-count">(0)</span>
             </button>
           </h2>
           <div id="home-reading-list" class="reading-strip home-fold-body"></div>
@@ -238,6 +240,6 @@
   </div>
 
   <div class="toast" id="toast" hidden role="status"></div>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
